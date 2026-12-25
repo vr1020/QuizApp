@@ -1,12 +1,20 @@
 # Quiz Night
 
-A portable quiz game in development. The first build opens an offline preview of the two board layouts. Switch rounds to preview the values.
+Quiz Night is a portable game show for a room full of friends. The idea is to run one executable on a laptop, put the board on a TV and let everyone join from a phone browser by scanning a QR code.
+
+The host will be able to choose a single board or a full game with a double round and a final wager. The plan includes customizable categories, optional OpenAI-generated clues, phone buzzers, live scoring and a private host remote. Once the clues are ready, the game should run over local Wi-Fi without internet access.
 
 ## Run on Windows
 
-Download the **QuizNight-windows-x64** artifact from a successful **Portable Windows build** in GitHub Actions. Extract the ZIP and copy `QuizNight.exe` to a USB drive. Double-click it on a Windows x64 computer. No separate server, Node or Go installation is needed.
+Download the **QuizNight-windows-x64** artifact from a successful **Portable Windows build** in GitHub Actions. Extract the ZIP and double-click `QuizNight.exe` on a Windows x64 laptop. You can run it from a USB drive without installing Node or Go.
 
-Keep the console open while playing. If the browser doesn't open, visit the address printed in the console. Press Ctrl+C there to stop. This preview listens only on the local computer.
+1. Connect the laptop and phones to the same trusted Wi-Fi network. Allow Quiz Night through Windows Firewall on private networks.
+2. Keep the console open. If the host screen doesn't open automatically, visit the address printed in the console on the laptop.
+3. Choose **Open TV display** and move that window to the TV. Share only that window to keep host controls private.
+4. Players scan the QR code or enter the displayed address, choose a unique name and tap **Test buzzer**. A player can reconnect in the same browser while the server is running.
+5. **Start game** locks the roster. New players can no longer join. Press Ctrl+C in the console to end the session.
+
+If phones cannot connect, check that the selected address belongs to the laptop's Wi-Fi adapter. Choose it before players join. Guest networks may block communication between devices. Try a shared hotspot instead.
 
 ## Build on Linux
 
@@ -17,13 +25,9 @@ npm --prefix react-quiz ci
 make build windows
 ```
 
-If Go is installed with mise but isn't on PATH, replace the make command with `mise exec go@1.26 -- make build windows`.
+If Go is installed with mise but isn't on PATH, use `mise exec go@1.26 -- make build windows`.
 
-- `make build` produces `bin/quiz-night` for the current Linux machine.
-- `make windows` cross-compiles `bin/QuizNight.exe` for Windows x64.
+- `make build` produces `bin/quiz-night` for Linux.
+- `make windows` produces `bin/QuizNight.exe` for Windows x64.
 
-Run `./bin/quiz-night` to open the preview. Use `-no-browser` to print the URL without opening it. Each build embeds the Vite output, so rebuild after UI changes. For live UI development use `npm --prefix react-quiz run dev`.
-
-## Verify portability
-
-Run `node scripts/smoke.mjs bin/quiz-night` on Linux. The check copies the binary to a temporary directory, launches it and fetches its HTML, JavaScript and CSS. GitHub Actions performs the same check on Windows before uploading the executable on pushes, pull requests and manual runs.
+Run `./bin/quiz-night` to start hosting. Use `-no-browser` to print the address without opening it. Rebuild after UI changes to embed the new frontend.
