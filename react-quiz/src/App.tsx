@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Board from './Board'
+import Editor from './Editor'
 import { useLobby, view } from './useLobby'
 
 export default function App() {
@@ -58,6 +59,9 @@ export default function App() {
     </main>
   )
 
+  if (room.draft) return <Editor initial={room.draft} full={room.full} send={send}
+    connected={connected} status={status} />
+
   const pairing = laptop && (room.paired ?
     <button disabled={!connected} onClick={() => {
       if (confirm('Disconnect the phone and restore host controls here? Stop mirroring first.')) send('revoke')
@@ -76,6 +80,11 @@ export default function App() {
     <main className="lobby">
       <p>★ &nbsp; {host ? 'Host console' : 'Player lobby'} &nbsp; ★</p>
       <h1>Quiz Night</h1>
+      {host && <fieldset className="actions" disabled={!connected}>
+        <button aria-pressed={!room.full} onClick={() => send('format', 'quick')}>Quick · 1 board</button>
+        <button aria-pressed={room.full} onClick={() => send('format', 'full')}>Full · 2 boards</button>
+        {laptop && <button onClick={() => send('edit')}>Edit boards</button>}
+      </fieldset>}
       <div className={view === 'remote' ? 'remote' : 'columns'}>
         {view !== 'remote' && <div className="panel join">
           <h2>Scan to join</h2>

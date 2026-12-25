@@ -5,9 +5,17 @@ export const view = location.search === '?display' ? 'display'
   : location.hostname === '127.0.0.1' && location.search !== '?player' ? 'host' : 'player'
 
 type Player = { name: string; online: boolean; tested: boolean; score: number }
+export type Category = { name: string; clues: { text: string; answer: string }[] }
 export type Lobby = {
+  draft?: Category[][]
+  full: boolean
+  canUndo: boolean
+  maxWager?: number
   game?: {
-    phase: 'board' | 'reading' | 'open' | 'answering' | 'reveal' | 'finished'
+    phase: 'board' | 'wager' | 'reading' | 'open' | 'answering' | 'reveal' | 'finished'
+    categories: string[]
+    category: string
+    daily: boolean
     control: string
     turn: string
     text: string

@@ -66,7 +66,10 @@ export default function Board({ room, connected, host, send }: Props) {
   const finished = phase === 'finished'
   const standings = [...room.players].sort((a, b) => b.score - a.score)
   const first = !used.some(Boolean)
-  const message = phase === 'open' ? 'Buzz now!' :
+  const nextRound = room.full && !room.double
+  const endLabel = nextRound ? 'Double Jeopardy' : 'Final scores'
+  const heading = game.category + (phase === 'wager' ? '' : ' · ' + money(game.value))
+  const message = phase === 'wager' ? control + ' is wagering' : phase === 'open' ? 'Buzz now!' :
     phase === 'answering' ? respondent + ' is answering' :
     result ? respondent + (result === 'correct' ? ' got it right!' : ' missed') :
     phase === 'reading' ? 'Wait for the host' : ''
@@ -76,10 +79,24 @@ export default function Board({ room, connected, host, send }: Props) {
   if (me && !finished) return (
     <main className="phone">
       <p>{me.name} · {money(me.score)}</p>
-      <h2>{phase === 'board' ? control + ' picks next' : 'Capitals · ' + money(game.value)}</h2>
-      <button className="buzzer" disabled={!connected || !room.canBuzz}
-        onClick={() => act('buzz')}>{room.canBuzz ? 'BUZZ!' : 'Locked'}</button>
-      <div role="status">{phase === 'open' && !room.canBuzz ? 'Already answered' : message} {timer}</div>
+      <h2>{phase === 'board' ? control + ' picks next' : heading}</h2>
+      {game.daily ? <>
+        <p>Daily Double</p>
+        {phase === 'wager' && room.maxWager ?
+          <form onSubmit={e => {
+            e.preventDefault()
+            act('wager', String(new FormData(e.currentTarget).get('amount')))
+          }}>
+            <label htmlFor="amount">Wager $5 to {money(room.maxWager)}</label>
+            <input name="amount" id="amount" type="number" inputMode="numeric"
+              required min={5} max={room.maxWager} step={1} />
+            <button className="gold" disabled={!connected}>Lock wager</button>
+          </form> : <div role="status">{message} {timer}</div>}
+      </> : <>
+        <button className="buzzer" disabled={!connected || !room.canBuzz}
+          onClick={() => act('buzz')}>{room.canBuzz ? 'BUZZ!' : 'Locked'}</button>
+        <div role="status">{phase === 'open' && !room.canBuzz ? 'Already answered' : message} {timer}</div>
+      </>}
       {room.answer && <h2>{room.answer}</h2>}
     </main>
   )
@@ -90,42 +107,45 @@ export default function Board({ room, connected, host, send }: Props) {
         <p>Final scores</p>
         <h1>{standings.filter(p => p.score === standings[0].score).map(p => p.name).join(' & ')}</h1>
       </> : phase === 'board' ? <>
-        <p>{control} picks next</p>
-        <h1>Capitals</h1>
-        {host && first && <div className="actions">
-          <label>First pick <select disabled={!connected} value={control}
-            onChange={e => act('choose', e.target.value)}>
-            {room.players.map(p => <option key={p.name}>{p.name}</option>)}
-          </select></label>
-          {['first', 'double'].map(round =>
-            <button key={round} aria-pressed={room.double === (round === 'double')}
-              disabled={!connected} onClick={() => act('round', round)}>
-              {round === 'first' ? 'Round one' : 'Double'}
-            </button>)}
-        </div>}
+        <h2>{room.double ? 'Double Jeopardy' : 'Round one'} · {control} picks next</h2>
+        {host && first && <label>First pick <select disabled={!connected} value={control}
+          onChange={e => act('choose', e.target.value)}>
+          {room.players.filter(p => !room.double || p.score === standings.at(-1)!.score)
+            .map(p => <option key={p.name}>{p.name}</option>)}
+        </select></label>}
         <div className="tiles">
-          {used.map((spent, i) =>
-            <button key={i} disabled={!connected || !host || spent} className={spent ? 'spent' : ''}
-              onClick={() => act('pick', String(i))}>
-              {spent ? '—' : money((i + 1) * (room.double ? 400 : 200))}
-            </button>)}
+          {game.categories.map((name, column) =>
+            <div key={column}>
+              <h3>{name}</h3>
+              {used.slice(column * 5, column * 5 + 5).map((spent, row) => {
+                const value = money((row + 1) * (room.double ? 400 : 200))
+                return <button key={row} disabled={!connected || !host || spent}
+                  className={spent ? 'spent' : ''} aria-label={name + ' ' + value}
+                  onClick={() => act('pick', String(column * 5 + row))}>
+                  {spent ? '—' : value}
+                </button>
+              })}
+            </div>)}
         </div>
+        {host && <button disabled={!connected} onClick={() => {
+          if (confirm('Skip the remaining clues and advance to ' + endLabel + '?')) act('end')
+        }}>End round early</button>}
       </> : <>
-        <p>Capitals · {money(game.value)}</p>
-        <div className="clue">{game.text}</div>
+        <p>{game.daily && 'Daily Double · '}{heading}</p>
+        <div className="clue">{phase === 'wager' ? 'Daily Double' : game.text}</div>
         <h2 role="status">{message} {timer}</h2>
         {room.answer && <div className="answer">{phase === 'reveal' ? 'Answer' : 'Host answer'} · {room.answer}</div>}
         {host && <fieldset className="actions" disabled={!connected}>
-          {phase === 'reading' && <button className="gold" onClick={() => act('open')}>
-            {result ? 'Reopen buzzing' : 'Ready to buzz'}</button>}
-          {(phase === 'reading' || phase === 'open') &&
+          {phase === 'reading' && <button className="gold" onClick={() => act(game.daily ? 'dailyReady' : 'open')}>
+            {game.daily ? 'Start answer timer' : result ? 'Reopen buzzing' : 'Ready to buzz'}</button>}
+          {!game.daily && (phase === 'reading' || phase === 'open') &&
             <button onClick={() => act('close')}>Reveal without scoring</button>}
           {phase === 'answering' && <>
             <button className="gold" onClick={() => act('correct')}>Correct +{money(game.value)}</button>
             <button onClick={() => act('incorrect')}>Incorrect −{money(game.value)}</button>
           </>}
           {phase === 'reveal' && <button className="gold" onClick={() => act('next')}>
-            {used.filter(v => !v).length === 1 ? 'Final scores' : 'Back to board'}</button>}
+            {used.filter(v => !v).length === 1 ? endLabel : 'Back to board'}</button>}
         </fieldset>}
       </>}
       <div className="scores">
@@ -134,6 +154,25 @@ export default function Board({ room, connected, host, send }: Props) {
             {p.name}{!p.online && ' (offline)'} <b>{money(p.score)}</b>
           </div>)}
       </div>
+      {host && room.canUndo && <button disabled={!connected} onClick={() => act('undo')}>Undo last ruling</button>}
+      {host && (finished || phase === 'board' || phase === 'reveal') &&
+        <details className="correction">
+          <summary>Adjust a score</summary>
+          <form onSubmit={e => {
+            e.preventDefault()
+            const form = new FormData(e.currentTarget)
+            act('adjust', JSON.stringify({ name: form.get('player'), delta: Number(form.get('delta')) }))
+            e.currentTarget.reset()
+          }}>
+            <select name="player" aria-label="Player">
+              {room.players.map(p => <option key={p.name}>{p.name}</option>)}
+            </select>
+            <label htmlFor="delta">Dollars to add or subtract</label>
+            <input name="delta" id="delta" type="number" required step={1}
+              min={-1000000} max={1000000} placeholder="e.g. -200 or 400" />
+            <button disabled={!connected}>Apply adjustment</button>
+          </form>
+        </details>}
       {host && !finished && <button onClick={() => setMuted(!muted)}>{muted ? 'Unmute' : 'Mute'}</button>}
     </main>
   )
