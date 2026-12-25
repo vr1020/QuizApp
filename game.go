@@ -2,50 +2,197 @@ package main
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	random "math/rand/v2"
 	"strconv"
 	"time"
 )
 
-type clue struct{ text, answer string }
-
-var capitals = [...]clue{
-	{"The Eiffel Tower stands in this capital on the Seine.", "Paris"},
-	{"Queen Victoria selected this city as the capital of the Province of Canada in 1857.", "Ottawa"},
-	{"This planned capital lies between Sydney and Melbourne.", "Canberra"},
-	{"The Hallgrímskirkja church towers over this northernmost national capital of a sovereign state.", "Reykjavík"},
-	{"This Bhutanese capital sits in the valley of the Wang Chhu river.", "Thimphu"},
-}
-
 type game struct {
-	Phase      string              `json:"phase"`
-	Turn       string              `json:"turn"`
-	Control    string              `json:"control"`
-	Used       [len(capitals)]bool `json:"used"`
-	Value      int                 `json:"value"`
-	Text       string              `json:"text"`
-	Respondent string              `json:"respondent"`
-	Result     string              `json:"result"`
-	Remaining  int64               `json:"remaining"`
+	Phase      string          `json:"phase"`
+	Turn       string          `json:"turn"`
+	Control    string          `json:"control"`
+	Categories [columns]string `json:"categories"`
+	Used       [squares]bool   `json:"used"`
+	Category   string          `json:"category"`
+	Daily      bool            `json:"daily"`
+	Value      int             `json:"value"`
+	Text       string          `json:"text"`
+	Respondent string          `json:"respondent"`
+	Result     string          `json:"result"`
+	Remaining  int64           `json:"remaining"`
 	index      int
 	deadline   time.Time
 	tried      map[*player]bool
+	exposed    bool
+}
+
+type ruling struct {
+	before   game
+	player   *player
+	delta    int
+	double   bool
+	specials [squares]bool
 }
 
 func (g *game) transition(phase string) {
 	g.Phase = phase
-	// A new ID for every transition also distinguishes successive buzz windows.
+	// A fresh ID prevents stale buzzes and repeated rulings.
 	g.Turn = rand.Text()
+}
+
+func (l *lobby) content() *boards {
+	if l.boards == nil {
+		return &sampleBoards
+	}
+	return l.boards
+}
+
+func (l *lobby) board() *board {
+	if l.double {
+		return &l.content()[1]
+	}
+	return &l.content()[0]
+}
+
+func (l *lobby) currentClue() clue {
+	i := l.game.index
+	return l.board()[i/rows].Clues[i%rows]
+}
+
+func (l *lobby) lowest() *player {
+	low := l.seats[0]
+	for _, p := range l.seats {
+		if p.Score < low.Score {
+			low = p
+		}
+	}
+	return low
 }
 
 func (l *lobby) startGame() {
 	l.locked = true
-	l.game.Control = l.seats[random.IntN(len(l.seats))].Name
-	l.game.transition("board")
+	l.beginRound(false)
+}
+
+func (l *lobby) beginRound(double bool) {
+	l.double = double
+	g := game{}
+	count := 1
+	if double {
+		count = 2
+		g.Control = l.lowest().Name
+	} else {
+		g.Control = l.seats[random.IntN(len(l.seats))].Name
+	}
+	for i, cat := range l.board() {
+		g.Categories[i] = cat.Name
+	}
+	l.specials = [squares]bool{}
+	for _, col := range random.Perm(columns)[:count] {
+		l.specials[col*rows+random.IntN(rows)] = true
+	}
+	g.transition("board")
+	l.game = g
+}
+
+func (l *lobby) endRound() {
+	if l.full && !l.double {
+		l.beginRound(true)
+		return
+	}
+	l.game = game{}
+	l.game.transition("finished")
 }
 
 func (l *lobby) controls(c *client) bool {
 	return c.remote || (c.view == "host" && l.remoteToken == "")
+}
+
+func (l *lobby) step() int {
+	if l.double {
+		return 400
+	}
+	return 200
+}
+
+func (l *lobby) pick(i int) {
+	g := &l.game
+	l.last = nil
+	g.index = i
+	g.Category = g.Categories[i/rows]
+	g.Daily = l.specials[i]
+	if g.Daily {
+		g.transition("wager")
+		return
+	}
+	g.Value = l.step() * (i%rows + 1)
+	g.Text = l.currentClue().Text
+	g.tried = make(map[*player]bool)
+	g.transition("reading")
+}
+
+func (g *game) answer(name string) {
+	g.Respondent = name
+	g.deadline = time.Now().Add(5 * time.Second)
+	g.transition("answering")
+}
+
+func (l *lobby) rule(action string) {
+	g := &l.game
+	for _, p := range l.seats {
+		if p.Name != g.Respondent {
+			continue
+		}
+		delta := g.Value
+		if action == "incorrect" {
+			delta = -delta
+		}
+		l.last = &ruling{before: *g, player: p, delta: delta, double: l.double, specials: l.specials}
+		p.Score += delta
+		g.Result = action
+		if action == "correct" {
+			g.Control = p.Name
+		}
+		if action == "incorrect" && !g.Daily && !g.exposed && len(g.tried) < len(l.seats) {
+			g.transition("reading")
+		} else {
+			g.transition("reveal")
+		}
+		return
+	}
+}
+
+func (l *lobby) undo() {
+	last := l.last
+	last.player.Score -= last.delta
+	l.double, l.specials = last.double, last.specials
+	g := last.before
+	// Once an answer has been public, a correction cannot reopen that clue.
+	g.exposed = g.exposed || l.game.Phase != "reading"
+	g.answer(g.Respondent)
+	l.game = g
+	l.last = nil
+}
+
+func (l *lobby) adjust(value string) string {
+	var change struct {
+		Name  string
+		Delta int
+	}
+	if json.Unmarshal([]byte(value), &change) == nil && change.Delta != 0 && change.Delta >= -1000000 && change.Delta <= 1000000 {
+		for _, p := range l.seats {
+			if p.Name == change.Name {
+				p.Score += change.Delta
+				if l.double && l.game.Phase == "board" && l.game.Used == [squares]bool{} {
+					l.game.Control = l.lowest().Name
+				}
+				l.game.transition(l.game.Phase)
+				return ""
+			}
+		}
+	}
+	return "Choose a player and a whole-dollar adjustment up to $1,000,000."
 }
 
 func (l *lobby) play(c *client, m command) string {
@@ -56,20 +203,46 @@ func (l *lobby) play(c *client, m command) string {
 	if m.Action == "buzz" {
 		if g.Phase == "open" && c.seat != nil && !g.tried[c.seat] {
 			g.tried[c.seat] = true
-			g.Respondent = c.seat.Name
-			g.deadline = time.Now().Add(5 * time.Second)
-			g.transition("answering")
+			g.answer(c.seat.Name)
 		}
+		return ""
+	}
+	if m.Action == "wager" {
+		if g.Phase != "wager" || c.seat == nil || c.seat.Name != g.Control {
+			return "Only the selecting player can wager."
+		}
+		amount, err := strconv.Atoi(m.Value)
+		if err != nil || amount < 5 || amount > max(c.seat.Score, l.step()*rows) {
+			return "Enter a whole-dollar wager within the limits."
+		}
+		g.Value = amount
+		g.Text = l.currentClue().Text
+		g.transition("reading")
 		return ""
 	}
 	if !l.controls(c) {
 		return "Only the host can do that."
 	}
 	switch m.Action {
+	case "adjust":
+		if g.Phase == "board" || g.Phase == "finished" || g.Phase == "reveal" {
+			return l.adjust(m.Value)
+		}
+	case "undo":
+		if l.last != nil {
+			l.undo()
+			return ""
+		}
+	case "end":
+		if g.Phase == "board" {
+			l.last = nil
+			l.endRound()
+			return ""
+		}
 	case "choose":
-		if g.Phase == "board" && g.Used == [len(capitals)]bool{} {
+		if g.Phase == "board" && g.Used == [squares]bool{} {
 			for _, p := range l.seats {
-				if p.Name == m.Value {
+				if p.Name == m.Value && (!l.double || p.Score == l.lowest().Score) {
 					g.Control = p.Name
 					return ""
 				}
@@ -77,62 +250,44 @@ func (l *lobby) play(c *client, m command) string {
 		}
 	case "pick":
 		i, err := strconv.Atoi(m.Value)
-		if g.Phase == "board" && err == nil && i >= 0 && i < len(capitals) && !g.Used[i] {
-			g.index = i
-			g.Value = 200 * (i + 1)
-			if l.double {
-				g.Value *= 2
-			}
-			g.Text = capitals[i].text
-			g.tried = make(map[*player]bool)
-			g.transition("reading")
+		if g.Phase == "board" && err == nil && i >= 0 && i < squares && !g.Used[i] {
+			l.pick(i)
+			return ""
+		}
+	case "dailyReady":
+		if g.Phase == "reading" && g.Daily {
+			g.answer(g.Control)
 			return ""
 		}
 	case "open":
-		if g.Phase == "reading" && len(g.tried) < len(l.seats) {
+		if g.Phase == "reading" && !g.Daily && len(g.tried) < len(l.seats) {
+			l.last = nil
 			g.Respondent = ""
 			g.Result = ""
 			g.transition("open")
 			return ""
 		}
 	case "correct", "incorrect":
-		if g.Phase != "answering" {
-			break
-		}
-		for _, p := range l.seats {
-			if p.Name != g.Respondent {
-				continue
-			}
-			g.Result = m.Action
-			if m.Action == "correct" {
-				p.Score += g.Value
-				g.Control = p.Name
-			} else {
-				p.Score -= g.Value
-				if len(g.tried) < len(l.seats) {
-					g.transition("reading")
-					return ""
-				}
-			}
-			g.transition("reveal")
+		if g.Phase == "answering" {
+			l.rule(m.Action)
 			return ""
 		}
 	case "close":
-		if g.Phase == "reading" || g.Phase == "open" {
+		if !g.Daily && (g.Phase == "reading" || g.Phase == "open") {
 			g.transition("reveal")
 			return ""
 		}
 	case "next":
 		if g.Phase == "reveal" {
 			g.Used[g.index] = true
-			*g = game{Control: g.Control, Used: g.Used}
+			*g = game{Control: g.Control, Used: g.Used, Categories: g.Categories}
 			for _, used := range g.Used {
 				if !used {
 					g.transition("board")
 					return ""
 				}
 			}
-			g.transition("finished")
+			l.endRound()
 			return ""
 		}
 	}
@@ -144,9 +299,13 @@ func (l *lobby) gameView(c *client, msg *update) {
 	if g.Phase == "answering" {
 		g.Remaining = max(0, time.Until(g.deadline).Milliseconds())
 	}
+	if g.Phase == "wager" && c.seat != nil && c.seat.Name == g.Control {
+		msg.MaxWager = max(c.seat.Score, l.step()*rows)
+	}
 	msg.Game = &g
+	msg.CanUndo = l.controls(c) && l.last != nil
 	msg.CanBuzz = g.Phase == "open" && c.seat != nil && !g.tried[c.seat]
 	if g.Phase == "reveal" || (l.controls(c) && g.Text != "") {
-		msg.Answer = capitals[g.index].answer
+		msg.Answer = l.currentClue().Answer
 	}
 }

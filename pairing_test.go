@@ -16,7 +16,7 @@ func TestHostRemote(t *testing.T) {
 	player, tv := connect("player"), connect("display")
 	check := func(c *client, action, value string, allowed bool) {
 		t.Helper()
-		err := l.apply(c, command{Action: action, Value: value})
+		err := l.apply(c, command{Turn: l.game.Turn, Action: action, Value: value})
 		if (err == "") != allowed {
 			t.Fatalf("%s %s allowed=%v: %s", c.view, action, allowed, err)
 		}
@@ -44,6 +44,7 @@ func TestHostRemote(t *testing.T) {
 	check(phone, "revoke", "", false)
 	check(phone, "remove", "Sam", true)
 	check(player, "join", "Sam", true)
+	check(phone, "format", "full", true)
 	check(phone, "start", "", true)
 	l.publish(nil, "")
 	token := l.remoteToken
@@ -59,17 +60,17 @@ func TestHostRemote(t *testing.T) {
 	delete(l.clients, phone)
 	check(other, "restore", code, false)
 	check(other, "restore", token, true)
-	check(other, "round", "double", true)
-	check(tv, "round", "first", false)
-	check(player, "round", "first", false)
+	check(other, "end", "", true)
+	check(tv, "end", "", false)
+	check(player, "end", "", false)
 	l.publish(nil, "")
 	if !(<-tv.out).Double {
 		t.Fatal("display did not receive round")
 	}
 	check(laptop, "revoke", "", true)
-	check(other, "round", "first", false)
+	check(other, "end", "", false)
 	check(other, "restore", token, false)
-	check(laptop, "round", "first", true)
+	check(laptop, "end", "", true)
 	check(laptop, "invite", "", true)
 	replacement := l.invite.code
 	check(laptop, "cancel", "", true)
