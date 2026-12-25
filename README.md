@@ -10,13 +10,20 @@ Download the **QuizNight-windows-x64** artifact from a successful **Portable Win
 
 1. Connect the laptop and phones to the same trusted Wi-Fi network. Allow Quiz Night through Windows Firewall on private networks.
 2. Keep the console open. If the host screen doesn't open automatically, visit the address printed in the console on the laptop.
-3. To host from a phone, choose **Pair host phone** before sharing your screen. Scan the private QR code within two minutes. Once your phone shows the roster and the laptop switches to the public lobby, mirror the laptop to the TV. To host from the laptop instead, choose **Open TV display** and share only that window.
-4. Players scan the QR code or enter the displayed address, choose a unique name and tap **Test buzzer**. A player can reconnect in the same browser while the server is running.
-5. **Start game** locks the roster. New players can no longer join. Press Ctrl+C in the console to end the session.
+3. Choose **Quick** for one board or **Full** for both boards. Use the sample clues or open **Edit boards** on the laptop before pairing. Select a category, edit the clues and answers, then choose **Apply changes**. Edits last for the current session.
+4. To host from a phone, choose **Pair host phone** before sharing your screen. Scan the private QR code within two minutes. Once your phone shows the roster and the laptop switches to the public lobby, mirror the laptop to the TV. To host from the laptop instead, choose **Open TV display** and share only that window.
+5. Players scan the QR code or enter the displayed address, choose a unique name and tap **Test buzzer**. A player can reconnect in the same browser while the server is running.
+6. **Start game** locks the roster. New players can no longer join. Press Ctrl+C in the console to end the session.
 
 The host phone reconnects in the same browser. If you lose the phone or want to switch devices, stop mirroring and choose **Take over** on the laptop. This revokes the old remote and lets you pair a replacement without restarting.
 
 If phones cannot connect, check that the selected address belongs to the laptop's Wi-Fi adapter. Choose it before pairing or letting players join. Guest networks may block communication between devices. Try a shared hotspot instead.
+
+## Hosting a round
+
+Select the square called by the player in control. Read the clue, tap **Ready to buzz** and judge the first player's spoken answer. After a miss, reopen buzzing for the remaining players or reveal the answer. On a Daily Double, the selecting player locks a wager on their phone before the clue appears. Only that player answers.
+
+Use **Undo last ruling** before reopening buzzing or choosing another clue. Once the answer has been revealed, changing the ruling won't reopen buzzing. Use **Adjust a score** to add or subtract dollars between clues or at the standings.
 
 ## Build on Linux
 
