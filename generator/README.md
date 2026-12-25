@@ -1,6 +1,6 @@
 # Quiz Night generator
 
-The Go service exposes `POST /v1/generate` and requires `Authorization: Bearer <Quiz Night token>`. The OpenAI API key stays on the service. `GET /healthz` returns HTTP 204 without making an OpenAI request.
+The Go service exposes `POST /v1/generate` and requires `Authorization: Bearer <Quiz Night token>`. The OpenAI API key stays on the service. `GET /health` returns HTTP 204 without making an OpenAI request.
 
 Run the endpoint tests from the repository root with `go -C generator test ./...`. They use a simulated Responses API, so no account credentials or paid requests are needed.
 
@@ -53,7 +53,7 @@ Verify the deployed URL before sending a generation request.
 ```bash
 quiz_url="$(gcloud run services describe quiz-night-generator \
   --project="$quiz_project" --region="$quiz_region" --format='value(status.url)')"
-curl -i "$quiz_url/healthz"
+curl -i "$quiz_url/health"
 ```
 
 A real authenticated generation request uses your OpenAI account. For example, send a JSON body such as `{"kind":"categories","count":2,"difficulty":"normal","exclude":["Capitals"]}`. For clues, use `kind: "clues"`, add a `category`, and request one, three or five clues. The service returns categories or clue text, expected answers and acceptable variants for review.
