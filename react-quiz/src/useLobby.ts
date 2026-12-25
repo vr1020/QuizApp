@@ -7,6 +7,9 @@ export const view = location.search === '?display' ? 'display'
 type Player = { name: string; online: boolean; tested: boolean; score: number }
 export type Category = { name: string; clues: { text: string; answer: string }[] }
 export type Lobby = {
+  tiebreak?: number
+  tiebreakEligible?: boolean
+  lastTiebreak?: boolean
   final?: {
     category: string
     clue?: string
@@ -35,6 +38,7 @@ export type Lobby = {
     respondent: string
     result: string
     remaining: number
+    winner?: string
   }
   canBuzz: boolean
   answer?: string

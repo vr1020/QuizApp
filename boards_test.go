@@ -120,6 +120,7 @@ func TestCorrectionsAndEarlyExit(t *testing.T) {
 	}
 	q := setupTable(t)
 	q.do(q.host, "start", "")
+	q.do(q.host, "adjust", `{"name":"Alice","delta":200}`)
 	q.do(q.host, "end", "")
 	if q.game.Phase != "finished" || q.double {
 		t.Fatal("quick game advanced to double")

@@ -28,11 +28,14 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
-	Final    *finalView `json:"final,omitempty"`
-	Draft    *boards    `json:"draft,omitempty"`
-	Full     bool       `json:"full"`
-	CanUndo  bool       `json:"canUndo"`
-	MaxWager int        `json:"maxWager,omitempty"`
+	Tiebreak         int        `json:"tiebreak,omitempty"`
+	TiebreakEligible bool       `json:"tiebreakEligible,omitempty"`
+	LastTiebreak     bool       `json:"lastTiebreak,omitempty"`
+	Final            *finalView `json:"final,omitempty"`
+	Draft            *boards    `json:"draft,omitempty"`
+	Full             bool       `json:"full"`
+	CanUndo          bool       `json:"canUndo"`
+	MaxWager         int        `json:"maxWager,omitempty"`
 	state
 	Game         *game    `json:"game,omitempty"`
 	CanBuzz      bool     `json:"canBuzz"`
@@ -59,6 +62,7 @@ type client struct {
 	out     chan update
 }
 type lobby struct {
+	tiebreak    *tiebreak
 	final       *finalRound
 	boards      *boards
 	full        bool

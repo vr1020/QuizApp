@@ -64,12 +64,16 @@ export default function Board({ room, connected, host, send }: Props) {
 
   const me = room.players.find(p => p.name === room.you)
   const finished = phase === 'finished'
+  const tiebreak = Boolean(room.tiebreak)
   const standings = [...room.players].sort((a, b) => b.score - a.score)
   const first = !used.some(Boolean)
   const nextRound = room.full && !room.double
   const endLabel = nextRound ? 'Double Jeopardy' : room.full && room.players.some(p => p.score > 0)
     ? 'Final Jeopardy' : 'Final scores'
-  const heading = game.category + (phase === 'wager' ? '' : ' · ' + money(game.value))
+  const heading = tiebreak ? `Sudden death · Clue ${room.tiebreak} of 3` :
+    game.category + (phase === 'wager' ? '' : ' · ' + money(game.value))
+  const buzzStatus = tiebreak && !room.tiebreakEligible ? 'Only tied leaders can buzz' :
+    phase === 'open' && !room.canBuzz ? 'Already answered' : ''
   const message = phase === 'wager' ? control + ' is wagering' : phase === 'open' ? 'Buzz now!' :
     phase === 'answering' ? respondent + ' is answering' :
     result ? respondent + (result === 'correct' ? ' got it right!' : ' missed') :
@@ -96,7 +100,7 @@ export default function Board({ room, connected, host, send }: Props) {
       </> : <>
         <button className="buzzer" disabled={!connected || !room.canBuzz}
           onClick={() => act('buzz')}>{room.canBuzz ? 'BUZZ!' : 'Locked'}</button>
-        <div role="status">{phase === 'open' && !room.canBuzz ? 'Already answered' : message} {timer}</div>
+        <div role="status">{buzzStatus || message} {timer}</div>
       </>}
       {room.answer && <h2>{room.answer}</h2>}
     </main>
@@ -106,7 +110,7 @@ export default function Board({ room, connected, host, send }: Props) {
     <main className="game">
       {finished ? <>
         <p>Final scores</p>
-        <h1>{standings.filter(p => p.score === standings[0].score).map(p => p.name).join(' & ')}</h1>
+        <h1>{game.winner || standings.filter(p => p.score === standings[0].score).map(p => p.name).join(' & ')}</h1>
       </> : phase === 'board' ? <>
         <h2>{room.double ? 'Double Jeopardy' : 'Round one'} · {control} picks next</h2>
         {host && first && <label>First pick <select disabled={!connected} value={control}
@@ -133,6 +137,7 @@ export default function Board({ room, connected, host, send }: Props) {
         }}>End round early</button>}
       </> : <>
         <p>{game.daily && 'Daily Double · '}{heading}</p>
+        {tiebreak && <p>Only tied leaders can buzz</p>}
         <div className="clue">{phase === 'wager' ? 'Daily Double' : game.text}</div>
         <h2 role="status">{message} {timer}</h2>
         {room.answer && <div className="answer">{phase === 'reveal' ? 'Answer' : 'Host answer'} · {room.answer}</div>}
@@ -142,11 +147,16 @@ export default function Board({ room, connected, host, send }: Props) {
           {!game.daily && (phase === 'reading' || phase === 'open') &&
             <button onClick={() => act('close')}>Reveal without scoring</button>}
           {phase === 'answering' && <>
-            <button className="gold" onClick={() => act('correct')}>Correct +{money(game.value)}</button>
-            <button onClick={() => act('incorrect')}>Incorrect −{money(game.value)}</button>
+            <button className="gold" onClick={() => act('correct')}>
+              {tiebreak ? 'Correct' : 'Correct +' + money(game.value)}
+            </button>
+            <button onClick={() => act('incorrect')}>
+              {tiebreak ? 'Incorrect' : 'Incorrect −' + money(game.value)}
+            </button>
           </>}
           {phase === 'reveal' && <button className="gold" onClick={() => act('next')}>
-            {used.filter(v => !v).length === 1 ? endLabel : 'Back to board'}</button>}
+            {tiebreak ? (result === 'correct' || room.lastTiebreak ? 'Final scores' : 'Next tiebreaker') :
+              used.filter(v => !v).length === 1 ? endLabel : 'Back to board'}</button>}
         </fieldset>}
       </>}
       <div className="scores">
@@ -156,7 +166,7 @@ export default function Board({ room, connected, host, send }: Props) {
           </div>)}
       </div>
       {host && room.canUndo && <button disabled={!connected} onClick={() => act('undo')}>Undo last ruling</button>}
-      {host && (finished || phase === 'board' || phase === 'reveal') &&
+      {host && !tiebreak && (finished || phase === 'board' || phase === 'reveal') &&
         <details className="correction">
           <summary>Adjust a score</summary>
           <form onSubmit={e => {
