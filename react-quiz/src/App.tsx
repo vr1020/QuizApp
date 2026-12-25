@@ -11,15 +11,18 @@ export default function App() {
 
   if (!room) return <main><h1>Quiz Night</h1>Connecting to the lobby…</main>
   const status = !connected ? 'Reconnecting…' : error
+  if (view === 'player' && me && room.game) return <>
+    <Board room={room} host={false} send={send} connected={connected} />
+    <div role="alert">{status}</div>
+  </>
   if (view === 'player') return (
     <main className="phone">
       <h1>Quiz Night</h1>
       {me ? <>
         <h2>{me.name}</h2>
-        <button className="buzzer" disabled={!connected || room.locked}
-          onClick={() => send('test')}>{room.locked ? 'Wait' : 'Test buzzer'}</button>
-        <div role="status">{room.locked ? 'Waiting for the host' :
-          me.tested ? 'Buzzer verified ✓' : 'Tap to check your connection'}</div>
+        <button className="buzzer" disabled={!connected}
+          onClick={() => send('test')}>Test buzzer</button>
+        <div role="status">{me.tested ? 'Buzzer verified ✓' : 'Tap to check your connection'}</div>
       </> : room.locked ? <h2>The roster is locked</h2> : (
         <form onSubmit={event => { event.preventDefault(); send('join', name) }}>
           <label htmlFor="name">Display name</label>
@@ -64,9 +67,8 @@ export default function App() {
     }}>Pair host phone</button>)
 
   if (room.locked) return <>
-    <Board double={room.double} connected={connected}
-      onSelect={host ? double => send('round', double ? 'double' : 'first') : undefined} />
-    <footer>{status || 'Roster locked'} · {room.players.map(p => p.name).join(' · ')}</footer>
+    <Board room={room} host={host} connected={connected} send={send} />
+    <div role="alert">{status}</div>
     {pairing}
   </>
 
@@ -108,7 +110,7 @@ export default function App() {
         {pairing}
         {host && <button className="gold" disabled={!connected || !room.players.length}
           onClick={() => {
-            if (confirm('Lock the roster and open the board preview? New players cannot join until you restart Quiz Night.')) send('start')
+            if (confirm('Lock the roster and start playing? New players cannot join until you restart Quiz Night.')) send('start')
           }}>Start game</button>}
       </nav>}
     </main>
