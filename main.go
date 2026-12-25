@@ -23,17 +23,23 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	listener, err := net.Listen("tcp4", "0.0.0.0:0")
 	if err != nil {
 		log.Fatal(err)
 	}
-	url := "http://" + listener.Addr().String() + "/"
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	url := "http://127.0.0.1:" + port + "/"
+	room := newLobby(port)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ws", room.socket)
+	mux.HandleFunc("GET /qr.png", room.qr)
+	mux.Handle("/", http.FileServerFS(site))
 	fmt.Println(url)
 	fmt.Println("Quiz Night is running. Press Ctrl+C to stop.")
 	if !*noBrowser {
 		go openBrowser(url)
 	}
-	server := &http.Server{Handler: http.FileServerFS(site), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.Serve(listener))
 }
 
