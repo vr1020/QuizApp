@@ -21,6 +21,7 @@ func TestBuzzRaceAndScoring(t *testing.T) {
 	act(bob, "join", "Bob")
 	act(host, "start", "")
 	act(host, "choose", "Alice")
+	l.specials = [squares]bool{} // The full board test covers Daily Doubles.
 	act(host, "pick", "1")
 	act(alice, "buzz", "")
 	if l.game.Phase != "reading" {
@@ -71,7 +72,7 @@ func TestBuzzRaceAndScoring(t *testing.T) {
 	if l.apply(host, command{Turn: l.game.Turn, Action: "pick", Value: "1"}) == "" {
 		t.Fatal("square reused")
 	}
-	for i := range capitals {
+	for i := range squares {
 		if i == 1 {
 			continue
 		}
@@ -90,20 +91,22 @@ func TestPrivateAnswerAndLastMiss(t *testing.T) {
 	player := &client{view: "player"}
 	l.apply(player, command{Action: "join", Value: "A"})
 	l.apply(remote, command{Action: "start"})
-	l.apply(remote, command{Action: "round", Value: "double"})
+	l.full = true
+	l.apply(remote, command{Action: "end", Turn: l.game.Turn})
+	l.specials[0] = false
 	l.apply(remote, command{Action: "pick", Value: "0", Turn: l.game.Turn})
 	answer := func(c *client) string {
 		var msg update
 		l.gameView(c, &msg)
 		return msg.Answer
 	}
-	if answer(remote) != "Paris" || answer(player) != "" || answer(&client{view: "display"}) != "" || answer(&client{view: "host"}) != "" {
+	if answer(remote) != "Thames" || answer(player) != "" || answer(&client{view: "display"}) != "" || answer(&client{view: "host"}) != "" {
 		t.Fatal("incorrect answer visibility")
 	}
 	l.apply(remote, command{Action: "open", Turn: l.game.Turn})
 	l.apply(player, command{Action: "buzz", Turn: l.game.Turn})
 	l.apply(remote, command{Action: "incorrect", Turn: l.game.Turn})
-	if player.seat.Score != -400 || answer(player) != "Paris" {
+	if player.seat.Score != -400 || answer(player) != "Thames" {
 		t.Fatal("last miss should deduct double value and reveal")
 	}
 }

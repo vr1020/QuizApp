@@ -28,6 +28,10 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
+	Draft    *boards `json:"draft,omitempty"`
+	Full     bool    `json:"full"`
+	CanUndo  bool    `json:"canUndo"`
+	MaxWager int     `json:"maxWager,omitempty"`
 	state
 	Game         *game    `json:"game,omitempty"`
 	CanBuzz      bool     `json:"canBuzz"`
@@ -47,12 +51,17 @@ type command struct {
 	Value  string `json:"value"`
 }
 type client struct {
-	view   string
-	seat   *player
-	remote bool
-	out    chan update
+	editing bool
+	view    string
+	seat    *player
+	remote  bool
+	out     chan update
 }
 type lobby struct {
+	boards      *boards
+	full        bool
+	specials    [squares]bool
+	last        *ruling
 	game        game
 	mu          sync.Mutex
 	clients     map[*client]bool
@@ -110,9 +119,11 @@ func (l *lobby) apply(c *client, m command) string {
 	switch m.Action {
 	case "invite", "cancel", "revoke", "pair", "restore":
 		return l.pairing(c, m)
-	case "round":
-		if controller && l.game.Phase == "board" && l.game.Used == [len(capitals)]bool{} && (m.Value == "first" || m.Value == "double") {
-			l.double = m.Value == "double"
+	case "edit", "discard", "save":
+		return l.edit(c, m)
+	case "format":
+		if controller && !l.locked && (m.Value == "quick" || m.Value == "full") {
+			l.full = m.Value == "full"
 			return ""
 		}
 	case "resume":
@@ -170,7 +181,7 @@ func (l *lobby) apply(c *client, m command) string {
 			l.startGame()
 			return ""
 		}
-	case "choose", "pick", "open", "buzz", "correct", "incorrect", "close", "next":
+	case "adjust", "undo", "end", "wager", "dailyReady", "choose", "pick", "open", "buzz", "correct", "incorrect", "close", "next":
 		return l.play(c, m)
 	case "address":
 		if c.view == "host" && !l.locked && len(l.seats) == 0 && l.remoteToken == "" && l.invite.code == "" {
@@ -198,7 +209,10 @@ func (l *lobby) publish(sender *client, err string) {
 		snapshot.Players = append(snapshot.Players, *p)
 	}
 	for c := range l.clients {
-		msg := update{state: snapshot}
+		msg := update{state: snapshot, Full: l.full}
+		if c.editing && l.controls(c) && !l.locked {
+			msg.Draft = l.content()
+		}
 		if l.locked {
 			l.gameView(c, &msg)
 		}
@@ -258,7 +272,11 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 		l.publish(nil, "")
 	}()
 	go writeUpdates(ws, c.out)
-	ws.SetReadLimit(2048)
+	if view == "host" {
+		ws.SetReadLimit(256 << 10)
+	} else {
+		ws.SetReadLimit(2048)
+	}
 	ws.SetReadDeadline(time.Now().Add(45 * time.Second))
 	ws.SetPongHandler(func(string) error { return ws.SetReadDeadline(time.Now().Add(45 * time.Second)) })
 	for {
