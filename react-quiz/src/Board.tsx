@@ -8,11 +8,11 @@ type Props = {
   send: (action: string, value?: string) => void
 }
 
-function money(score: number) {
+export function money(score: number) {
   return (score < 0 ? '−$' : '$') + Math.abs(score)
 }
 
-function Countdown({ remaining, timeout }: { remaining: number; timeout: () => void }) {
+export function Countdown({ remaining, timeout }: { remaining: number; timeout?: () => void }) {
   const [seconds, setSeconds] = useState(Math.ceil(remaining / 1000))
   const deadline = useRef(Date.now() + remaining)
   const sounded = useRef(false)
@@ -23,7 +23,7 @@ function Countdown({ remaining, timeout }: { remaining: number; timeout: () => v
       setSeconds(left)
       if (left <= 0) {
         clearInterval(timer)
-        if (!sounded.current) timeout()
+        if (!sounded.current) timeout?.()
         sounded.current = true
       }
     }, 100)
@@ -67,7 +67,8 @@ export default function Board({ room, connected, host, send }: Props) {
   const standings = [...room.players].sort((a, b) => b.score - a.score)
   const first = !used.some(Boolean)
   const nextRound = room.full && !room.double
-  const endLabel = nextRound ? 'Double Jeopardy' : 'Final scores'
+  const endLabel = nextRound ? 'Double Jeopardy' : room.full && room.players.some(p => p.score > 0)
+    ? 'Final Jeopardy' : 'Final scores'
   const heading = game.category + (phase === 'wager' ? '' : ' · ' + money(game.value))
   const message = phase === 'wager' ? control + ' is wagering' : phase === 'open' ? 'Buzz now!' :
     phase === 'answering' ? respondent + ' is answering' :

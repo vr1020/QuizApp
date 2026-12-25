@@ -101,6 +101,15 @@ func (l *lobby) endRound() {
 		l.beginRound(true)
 		return
 	}
+	if l.full && l.beginFinal() {
+		return
+	}
+	l.finishGame()
+}
+
+func (l *lobby) finishGame() {
+	l.last = nil
+	l.final = nil
 	l.game = game{}
 	l.game.transition("finished")
 }
@@ -295,6 +304,11 @@ func (l *lobby) play(c *client, m command) string {
 }
 
 func (l *lobby) gameView(c *client, msg *update) {
+	if l.final != nil {
+		msg.Game = &game{Phase: l.game.Phase, Turn: l.game.Turn}
+		msg.Final = l.finalView(c, time.Now())
+		return
+	}
 	g := l.game
 	if g.Phase == "answering" {
 		g.Remaining = max(0, time.Until(g.deadline).Milliseconds())
