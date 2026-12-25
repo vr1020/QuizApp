@@ -156,3 +156,11 @@ summary { cursor: pointer; margin-bottom: 12px; }
 .final .scores li { border: 1px solid #587ad1; border-radius: 6px; padding: 8px 14px; }
 .final-reveal { max-width: 640px; margin: 20px auto; }
 .final-reveal > div { margin-top: 12px; font-size: 24px; white-space: pre-wrap; }
+
+.authoring-settings form { max-width: 100%; width: min(100%, 520px); }
+.editor textarea { width: 100%; }
+.editor-content { min-width: 0; }
+.editor-content > button { margin-top: 12px; }
+.editor-row { align-items: start; }
+.editor-answers { display: grid; gap: 8px; }
+.answer-variants { color: #ffda80; margin-top: 8px; }

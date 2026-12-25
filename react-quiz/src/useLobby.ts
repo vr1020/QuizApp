@@ -5,8 +5,11 @@ export const view = location.search === '?display' ? 'display'
   : location.hostname === '127.0.0.1' && location.search !== '?player' ? 'host' : 'player'
 
 type Player = { name: string; online: boolean; tested: boolean; score: number }
-export type Category = { name: string; clues: { text: string; answer: string }[] }
+export type Clue = { text: string; answer: string; variants?: string[] }
+export type Category = { name: string; clues: Clue[] }
 export type Lobby = {
+  authoringURL?: string
+  variants?: string[]
   tiebreak?: number
   tiebreakEligible?: boolean
   lastTiebreak?: boolean

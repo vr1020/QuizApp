@@ -353,6 +353,10 @@ func (l *lobby) gameView(c *client, msg *update) {
 		msg.LastTiebreak = msg.Tiebreak == len(sampleTiebreakers)
 	}
 	if g.Phase == "reveal" || (l.controls(c) && g.Text != "") {
-		msg.Answer = l.currentClue().Answer
+		clue := l.currentClue()
+		msg.Answer = clue.Answer
+		if l.controls(c) {
+			msg.Variants = clue.Variants
+		}
 	}
 }

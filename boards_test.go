@@ -144,7 +144,7 @@ func TestPrivateBoardEditing(t *testing.T) {
 	draft[0][0].Clues[0] = draft[0][0].Clues[1]
 	s.reject(s.host, "save", encode(draft))
 	draft[0][0].Name = "Arithmetic"
-	draft[0][0].Clues[0] = clue{"What is 1+2?", "3"}
+	draft[0][0].Clues[0] = clue{Text: "What is 1+2?", Answer: "3"}
 	s.do(s.host, "save", encode(draft))
 	s.do(s.host, "start", "")
 	s.reject(s.host, "edit", "")

@@ -2,7 +2,7 @@
 
 Quiz Night is a portable game show for a room full of friends. The idea is to run one executable on a laptop, put the board on a TV and let everyone join from a phone browser by scanning a QR code.
 
-Play a single board or a full game with Double Jeopardy and Final Jeopardy. Customize the boards, buzz in from phones and manage live scores from a private host remote. The game runs over local Wi-Fi without internet access. Optional OpenAI clue generation is planned.
+Play a single board or a full game with Double Jeopardy and Final Jeopardy. Customize the boards, buzz in from phones and manage live scores from a private host remote. The game runs over local Wi-Fi without internet access. Generating board categories and clues with OpenAI is optional and requires an internet connection.
 
 ## Run on Windows
 
@@ -18,6 +18,12 @@ Download the **QuizNight-windows-x64** artifact from a successful **Portable Win
 The host phone reconnects in the same browser. If you lose the phone or want to switch devices, stop mirroring and choose **Take over** on the laptop. This revokes the old remote and lets you pair a replacement without restarting.
 
 If phones cannot connect, check that the selected address belongs to the laptop's Wi-Fi adapter. Choose it before pairing or letting players join. Guest networks may block communication between devices. Try a shared hotspot instead.
+
+## Generate categories and clues
+
+Open **Edit boards** on the laptop before pairing a host phone. Under **AI generator**, enter your Quiz Night access token. The generator URL is prefilled and can be changed if you deploy your own [generator service](generator/README.md). The OpenAI key stays on the service. Quiz Night keeps the access token for the current session.
+
+To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. **Generate the rest** fills the empty category slots. Review the category names, then choose a difficulty or add instructions before selecting **Generate missing clues**. You can also replace an individual category suggestion or clue. Review the expected answers and acceptable variants before choosing **Apply changes**.
 
 ## Hosting a round
 

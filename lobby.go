@@ -28,6 +28,8 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
+	AuthoringURL     string     `json:"authoringURL,omitempty"`
+	Variants         []string   `json:"variants,omitempty"`
 	Tiebreak         int        `json:"tiebreak,omitempty"`
 	TiebreakEligible bool       `json:"tiebreakEligible,omitempty"`
 	LastTiebreak     bool       `json:"lastTiebreak,omitempty"`
@@ -62,22 +64,24 @@ type client struct {
 	out     chan update
 }
 type lobby struct {
-	tiebreak    *tiebreak
-	final       *finalRound
-	boards      *boards
-	full        bool
-	specials    [squares]bool
-	last        *ruling
-	game        game
-	mu          sync.Mutex
-	clients     map[*client]bool
-	seats       []*player
-	addresses   []string
-	address     string
-	locked      bool
-	double      bool
-	invite      invitation
-	remoteToken string
+	authoring     authoringConfig
+	authoringBusy bool
+	tiebreak      *tiebreak
+	final         *finalRound
+	boards        *boards
+	full          bool
+	specials      [squares]bool
+	last          *ruling
+	game          game
+	mu            sync.Mutex
+	clients       map[*client]bool
+	seats         []*player
+	addresses     []string
+	address       string
+	locked        bool
+	double        bool
+	invite        invitation
+	remoteToken   string
 }
 
 func newLobby(port string) *lobby {
@@ -218,8 +222,9 @@ func (l *lobby) publish(sender *client, err string) {
 	}
 	for c := range l.clients {
 		msg := update{state: snapshot, Full: l.full}
-		if c.editing && l.controls(c) && !l.locked {
+		if c.editing && c.view == "host" && l.controls(c) && !l.locked && l.invite.code == "" {
 			msg.Draft = l.content()
+			msg.AuthoringURL = l.authoring.URL
 		}
 		if l.locked {
 			l.gameView(c, &msg)
@@ -281,7 +286,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 	}()
 	go writeUpdates(ws, c.out)
 	if view == "host" {
-		ws.SetReadLimit(256 << 10)
+		ws.SetReadLimit(512 << 10)
 	} else {
 		ws.SetReadLimit(2048)
 	}
