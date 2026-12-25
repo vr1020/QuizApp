@@ -19,30 +19,6 @@ button {
   cursor: pointer;
 }
 button[aria-pressed=true] { background: #ffda80; color: #070f44; }
-section {
-  margin-top: 3vh;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  background: #020421;
-  gap: .35vw;
-  padding: .35vw;
-  box-shadow: 0 12px 40px #0006;
-}
-section h2, section span {
-  display: grid;
-  place-items: center;
-  height: min(9vh, 10vw, 105px);
-  margin: 0;
-  text-transform: uppercase;
-  background: linear-gradient(150deg, #154dd1, #071f98);
-  font-size: min(2.6vw, 4vh, 34px);
-  font-weight: 900;
-  color: #ffd270;
-  text-shadow: 1px 2px #030934;
-}
-section h2 { font-size: min(2.2vw, 3vh, 26px); color: white; background: #0c238a; }
-section span { margin-top: .35vw; }
-
 * { box-sizing: border-box; }
 button:disabled { opacity: .55; cursor: default; }
 button:enabled:hover, a:hover { filter: brightness(1.15); }
@@ -95,4 +71,40 @@ footer { padding: 12px; overflow-wrap: anywhere; max-width: 95vw; }
 @media (max-width: 720px) {
   .columns { grid-template-columns: 1fr; }
   .join img { width: min(54vw, 240px); }
+}
+
+.game { overflow-wrap: anywhere; }
+.tiles, .scores, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 24px auto;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.tiles { gap: 5px; }
+.tiles button, .clue {
+  color: #ffda80;
+  background: linear-gradient(150deg, #154dd1, #071f98);
+  font-size: clamp(24px, 4vw, 56px);
+  font-weight: 900;
+  text-shadow: 1px 2px #030934;
+  border: 0;
+}
+.tiles button { flex: 1; padding: 5vh 0; }
+.tiles button:disabled { opacity: 1; }
+.tiles button.spent { opacity: .4; }
+.clue { padding: 6vh 5%; color: white; font-family: Georgia, serif; }
+.scores div { background: #0c238a; padding: 12px 20px; border-radius: 6px; font-size: 20px; }
+.scores .highlight { outline: 2px solid #ffda80; }
+.scores b, .answer, .game strong { color: #ffda80; }
+.answer { font-size: 24px; }
+.actions select { max-width: 64vw; }
+@media (max-width: 640px) {
+  .tiles { flex-direction: column; }
+  .tiles button { width: 100%; padding: 14px; }
+  .actions label { width: 100%; }
 }

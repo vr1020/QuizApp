@@ -4,8 +4,21 @@ export const view = location.search === '?display' ? 'display'
   : location.search === '?remote' ? 'remote'
   : location.hostname === '127.0.0.1' && location.search !== '?player' ? 'host' : 'player'
 
-type Player = { name: string; online: boolean; tested: boolean }
-type Lobby = {
+type Player = { name: string; online: boolean; tested: boolean; score: number }
+export type Lobby = {
+  game?: {
+    phase: 'board' | 'reading' | 'open' | 'answering' | 'reveal' | 'finished'
+    control: string
+    turn: string
+    text: string
+    value: number
+    used: boolean[]
+    respondent: string
+    result: string
+    remaining: number
+  }
+  canBuzz: boolean
+  answer?: string
   players: Player[]
   address: string
   addresses?: string[]
@@ -82,7 +95,7 @@ export function useLobby() {
   function send(action: string, value = '') {
     setError('')
     if (socket.current?.readyState === WebSocket.OPEN)
-      socket.current.send(JSON.stringify({ action, value }))
+      socket.current.send(JSON.stringify({ action, value, turn: room?.game?.turn }))
   }
   return { room, error, connected, send }
 }

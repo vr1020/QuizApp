@@ -15,6 +15,7 @@ import (
 )
 
 type player struct {
+	Score  int    `json:"score"`
 	Name   string `json:"name"`
 	Online bool   `json:"online"`
 	Tested bool   `json:"tested"`
@@ -28,6 +29,9 @@ type state struct {
 }
 type update struct {
 	state
+	Game         *game    `json:"game,omitempty"`
+	CanBuzz      bool     `json:"canBuzz"`
+	Answer       string   `json:"answer,omitempty"`
 	Addresses    []string `json:"addresses,omitempty"`
 	You          string   `json:"you,omitempty"`
 	Token        string   `json:"token,omitempty"`
@@ -38,6 +42,7 @@ type update struct {
 	RemoteToken  string   `json:"remoteToken,omitempty"`
 }
 type command struct {
+	Turn   string `json:"turn"`
 	Action string `json:"action"`
 	Value  string `json:"value"`
 }
@@ -48,6 +53,7 @@ type client struct {
 	out    chan update
 }
 type lobby struct {
+	game        game
 	mu          sync.Mutex
 	clients     map[*client]bool
 	seats       []*player
@@ -100,12 +106,12 @@ func (l *lobby) qr(w http.ResponseWriter, r *http.Request) {
 
 // All state changes run under mu. Socket writes happen outside it.
 func (l *lobby) apply(c *client, m command) string {
-	controller := c.view == "host" || c.remote
+	controller := l.controls(c)
 	switch m.Action {
 	case "invite", "cancel", "revoke", "pair", "restore":
 		return l.pairing(c, m)
 	case "round":
-		if controller && l.locked && (m.Value == "first" || m.Value == "double") {
+		if controller && l.game.Phase == "board" && l.game.Used == [len(capitals)]bool{} && (m.Value == "first" || m.Value == "double") {
 			l.double = m.Value == "double"
 			return ""
 		}
@@ -161,9 +167,11 @@ func (l *lobby) apply(c *client, m command) string {
 		}
 	case "start":
 		if controller && len(l.seats) > 0 && !l.locked {
-			l.locked = true
+			l.startGame()
 			return ""
 		}
+	case "choose", "pick", "open", "buzz", "correct", "incorrect", "close", "next":
+		return l.play(c, m)
 	case "address":
 		if c.view == "host" && !l.locked && len(l.seats) == 0 && l.remoteToken == "" && l.invite.code == "" {
 			for _, a := range l.addresses {
@@ -191,6 +199,9 @@ func (l *lobby) publish(sender *client, err string) {
 	}
 	for c := range l.clients {
 		msg := update{state: snapshot}
+		if l.locked {
+			l.gameView(c, &msg)
+		}
 		if c == sender {
 			msg.Error = err
 		}
