@@ -24,30 +24,39 @@ type state struct {
 	Players []player `json:"players"`
 	Locked  bool     `json:"locked"`
 	Address string   `json:"address"`
+	Double  bool     `json:"double"`
 }
 type update struct {
 	state
-	Addresses []string `json:"addresses,omitempty"`
-	You       string   `json:"you,omitempty"`
-	Token     string   `json:"token,omitempty"`
-	Error     string   `json:"error,omitempty"`
+	Addresses    []string `json:"addresses,omitempty"`
+	You          string   `json:"you,omitempty"`
+	Token        string   `json:"token,omitempty"`
+	Error        string   `json:"error,omitempty"`
+	PairQR       string   `json:"pairQR,omitempty"`
+	Paired       bool     `json:"paired,omitempty"`
+	RemoteOnline bool     `json:"remoteOnline,omitempty"`
+	RemoteToken  string   `json:"remoteToken,omitempty"`
 }
 type command struct {
 	Action string `json:"action"`
 	Value  string `json:"value"`
 }
 type client struct {
-	view string
-	seat *player
-	out  chan update
+	view   string
+	seat   *player
+	remote bool
+	out    chan update
 }
 type lobby struct {
-	mu        sync.Mutex
-	clients   map[*client]bool
-	seats     []*player
-	addresses []string
-	address   string
-	locked    bool
+	mu          sync.Mutex
+	clients     map[*client]bool
+	seats       []*player
+	addresses   []string
+	address     string
+	locked      bool
+	double      bool
+	invite      invitation
+	remoteToken string
 }
 
 func newLobby(port string) *lobby {
@@ -91,7 +100,15 @@ func (l *lobby) qr(w http.ResponseWriter, r *http.Request) {
 
 // All state changes run under mu. Socket writes happen outside it.
 func (l *lobby) apply(c *client, m command) string {
+	controller := c.view == "host" || c.remote
 	switch m.Action {
+	case "invite", "cancel", "revoke", "pair", "restore":
+		return l.pairing(c, m)
+	case "round":
+		if controller && l.locked && (m.Value == "first" || m.Value == "double") {
+			l.double = m.Value == "double"
+			return ""
+		}
 	case "resume":
 		if c.view != "player" || c.seat != nil {
 			break
@@ -128,7 +145,7 @@ func (l *lobby) apply(c *client, m command) string {
 			return ""
 		}
 	case "remove":
-		if c.view != "host" || l.locked {
+		if !controller || l.locked {
 			break
 		}
 		for i, p := range l.seats {
@@ -143,12 +160,12 @@ func (l *lobby) apply(c *client, m command) string {
 			}
 		}
 	case "start":
-		if c.view == "host" && len(l.seats) > 0 && !l.locked {
+		if controller && len(l.seats) > 0 && !l.locked {
 			l.locked = true
 			return ""
 		}
 	case "address":
-		if c.view == "host" && !l.locked && len(l.seats) == 0 {
+		if c.view == "host" && !l.locked && len(l.seats) == 0 && l.remoteToken == "" && l.invite.code == "" {
 			for _, a := range l.addresses {
 				if a == m.Value {
 					l.address = a
@@ -162,10 +179,12 @@ func (l *lobby) apply(c *client, m command) string {
 
 func (l *lobby) publish(sender *client, err string) {
 	online := map[*player]bool{}
+	remoteOnline := false
 	for c := range l.clients {
 		online[c.seat] = true
+		remoteOnline = remoteOnline || c.remote
 	}
-	snapshot := state{Players: []player{}, Locked: l.locked, Address: l.address}
+	snapshot := state{Players: []player{}, Locked: l.locked, Address: l.address, Double: l.double}
 	for _, p := range l.seats {
 		p.Online = online[p]
 		snapshot.Players = append(snapshot.Players, *p)
@@ -177,6 +196,12 @@ func (l *lobby) publish(sender *client, err string) {
 		}
 		if c.view == "host" {
 			msg.Addresses = l.addresses
+			msg.PairQR = l.invite.qr
+			msg.Paired = l.remoteToken != ""
+			msg.RemoteOnline = remoteOnline
+		}
+		if c.remote {
+			msg.RemoteToken = l.remoteToken
 		}
 		if c.seat != nil {
 			msg.You = c.seat.Name
@@ -197,7 +222,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 	host, _, _ := net.SplitHostPort(r.Host)
 	if net.ParseIP(host) == nil || r.Header.Get("Origin") != "http://"+r.Host ||
 		(view == "host" && (remote != "127.0.0.1" || host != "127.0.0.1")) ||
-		(view != "host" && view != "display" && view != "player") {
+		(view != "host" && view != "display" && view != "player" && view != "remote") {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}

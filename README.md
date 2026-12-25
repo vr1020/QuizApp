@@ -10,11 +10,13 @@ Download the **QuizNight-windows-x64** artifact from a successful **Portable Win
 
 1. Connect the laptop and phones to the same trusted Wi-Fi network. Allow Quiz Night through Windows Firewall on private networks.
 2. Keep the console open. If the host screen doesn't open automatically, visit the address printed in the console on the laptop.
-3. Choose **Open TV display** and move that window to the TV. Share only that window to keep host controls private.
+3. To host from a phone, choose **Pair host phone** before sharing your screen. Scan the private QR code within two minutes. Once your phone shows the roster and the laptop switches to the public lobby, mirror the laptop to the TV. To host from the laptop instead, choose **Open TV display** and share only that window.
 4. Players scan the QR code or enter the displayed address, choose a unique name and tap **Test buzzer**. A player can reconnect in the same browser while the server is running.
 5. **Start game** locks the roster. New players can no longer join. Press Ctrl+C in the console to end the session.
 
-If phones cannot connect, check that the selected address belongs to the laptop's Wi-Fi adapter. Choose it before players join. Guest networks may block communication between devices. Try a shared hotspot instead.
+The host phone reconnects in the same browser. If you lose the phone or want to switch devices, stop mirroring and choose **Take over** on the laptop. This revokes the old remote and lets you pair a replacement without restarting.
+
+If phones cannot connect, check that the selected address belongs to the laptop's Wi-Fi adapter. Choose it before pairing or letting players join. Guest networks may block communication between devices. Try a shared hotspot instead.
 
 ## Build on Linux
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 export const view = location.search === '?display' ? 'display'
+  : location.search === '?remote' ? 'remote'
   : location.hostname === '127.0.0.1' && location.search !== '?player' ? 'host' : 'player'
 
 type Player = { name: string; online: boolean; tested: boolean }
@@ -9,6 +10,11 @@ type Lobby = {
   address: string
   addresses?: string[]
   locked: boolean
+  double: boolean
+  pairQR?: string
+  paired?: boolean
+  remoteOnline?: boolean
+  remoteToken?: string
   you?: string
   token?: string
   error?: string
@@ -23,20 +29,32 @@ export function useLobby() {
   useEffect(() => {
     let timer: number
     let token = view === 'player' ? localStorage.getItem('seat') : null
+    let invite = view === 'remote' ? location.hash.slice(1) : ''
+    let remote = view === 'remote' ? localStorage.getItem('remote') : null
+    if (invite) history.replaceState(null, '', location.pathname + location.search)
     function connect() {
-      let awaitingResume = Boolean(token)
+      let awaitingResume = Boolean(token || invite || remote)
       const ws = new WebSocket(`ws://${location.host}/ws?view=${view}`)
       socket.current = ws
       ws.onopen = () => {
         if (token) ws.send(JSON.stringify({ action: 'resume', value: token }))
+        if (invite || remote) ws.send(JSON.stringify({
+          action: invite ? 'pair' : 'restore', value: invite || remote
+        }))
       }
       ws.onmessage = event => {
         if (ws !== socket.current) return
         const data: Lobby = JSON.parse(event.data)
         // Wait for the resume reply before showing the join form.
-        if (awaitingResume && !data.you && !data.error) return
+        if (awaitingResume && !data.you && !data.remoteToken && !data.error) return
         awaitingResume = false
         if (data.error) setError(data.error)
+        if (view === 'remote') {
+          invite = ''
+          remote = data.remoteToken ?? null
+          if (remote) localStorage.setItem('remote', remote)
+          else localStorage.removeItem('remote')
+        }
         if (view === 'player') {
           if (token && !data.token && !data.error) setError('The host removed your seat.')
           token = data.token ?? null
