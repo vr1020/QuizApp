@@ -1,0 +1,33 @@
+name: Portable Windows build
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: react-quiz/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: npm --prefix react-quiz ci
+      - run: npm --prefix react-quiz run build
+      - run: go build -trimpath -o bin/QuizNight.exe .
+        env:
+          CGO_ENABLED: '0'
+          GOARCH: amd64
+      - run: node scripts/smoke.mjs bin/QuizNight.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuizNight-windows-x64
+          path: bin/QuizNight.exe
+          if-no-files-found: error
