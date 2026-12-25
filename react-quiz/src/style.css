@@ -68,7 +68,11 @@ li { min-height: 44px; border-top: 1px solid #ffffff30; font-size: 20px; }
 li b { margin-right: auto; overflow-wrap: anywhere; }
 li small { color: #ffda80; white-space: nowrap; }
 li button { border: 0; padding: 6px 12px; font-size: 20px; border-radius: 6px; }
-nav { justify-content: space-between; margin: 20px 0; }
+nav { justify-content: space-between; margin: 20px 0; flex-wrap: wrap; }
+.remote, .remote ~ nav { max-width: 550px; margin-inline: auto; }
+.remote li { min-height: 58px; }
+.remote li button { width: 44px; height: 44px; border-radius: 8px; }
+.remote ~ nav button { width: 100%; min-height: 52px; font-size: 19px; }
 a { color: #ffda80; font-weight: bold; }
 [role=alert]:not(:empty) { margin-top: 20px; color: #ffda80; }
 .phone { font-size: 20px; overflow-wrap: anywhere; }

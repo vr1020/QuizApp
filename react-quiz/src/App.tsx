@@ -5,7 +5,8 @@ import { useLobby, view } from './useLobby'
 export default function App() {
   const { room, error, connected, send } = useLobby()
   const [name, setName] = useState('')
-  const host = view === 'host'
+  const laptop = view === 'host'
+  const host = (laptop && !room?.paired) || Boolean(room?.remoteToken)
   const me = room?.players.find(p => p.name === room.you)
 
   if (!room) return <main><h1>Quiz Night</h1>Connecting to the lobby…</main>
@@ -31,17 +32,50 @@ export default function App() {
     </main>
   )
 
+  if (view === 'remote' && !room.remoteToken) return (
+    <main className="phone">
+      <h1>Quiz Night</h1>
+      <h2>Remote disconnected</h2>
+      <div role="alert">{status || 'Scan a new private pairing code on the laptop.'}</div>
+    </main>
+  )
+
+  if (laptop && room.pairQR) return (
+    <main className="lobby">
+      <p>Private · Host only</p>
+      <h1>Pair your phone</h1>
+      <div className="join panel">
+        <strong>Keep this code off the TV.</strong>
+        <img src={room.pairQR} alt="Private host pairing code" />
+        <div>Scan once within two minutes on the same Wi-Fi.</div>
+        <div>The player screen will appear here when your phone connects.</div>
+        <button disabled={!connected} onClick={() => send('cancel')}>Cancel pairing</button>
+        <div role="alert">{status}</div>
+      </div>
+    </main>
+  )
+
+  const pairing = laptop && (room.paired ?
+    <button disabled={!connected} onClick={() => {
+      if (confirm('Disconnect the phone and restore host controls here? Stop mirroring first.')) send('revoke')
+    }}>{room.remoteOnline ? 'Phone connected' : 'Phone offline'} · Take over</button>
+    : <button disabled={!connected || !room.address} onClick={() => {
+      if (confirm('Stop sharing this screen before showing the private host QR code. Continue?')) send('invite')
+    }}>Pair host phone</button>)
+
   if (room.locked) return <>
-    <Board />
+    <Board double={room.double} connected={connected}
+      onSelect={host ? double => send('round', double ? 'double' : 'first') : undefined} />
     <footer>{status || 'Roster locked'} · {room.players.map(p => p.name).join(' · ')}</footer>
+    {pairing}
   </>
 
   return (
     <main className="lobby">
       <p>★ &nbsp; {host ? 'Host console' : 'Player lobby'} &nbsp; ★</p>
       <h1>Quiz Night</h1>
-      <div className="columns">
-        <div className="panel join">
+      <div className={view === 'remote' ? 'remote' : 'columns'}>
+        {view !== 'remote' && <div className="panel join">
           <h2>Scan to join</h2>
           {room.address ? <>
             <img src={'/qr.png?url=' + encodeURIComponent(room.address)} alt="Scan to join Quiz Night" />
@@ -54,7 +88,7 @@ export default function App() {
               onChange={event => send('address', event.target.value)}>
               {room.addresses?.map(address => <option key={address}>{address}</option>)}
             </select></label>}
-        </div>
+        </div>}
         <div className="panel roster">
           <h2>Players · {room.players.length}</h2>
           {!room.players.length && <div className="empty">Waiting for players…</div>}
@@ -69,12 +103,13 @@ export default function App() {
         </div>
       </div>
       <div role="alert">{status}</div>
-      {host && <nav>
-        <a href="/?display" target="_blank" rel="noopener">Open TV display ↗</a>
-        <button className="gold" disabled={!connected || !room.players.length}
+      {(host || laptop) && <nav>
+        {laptop && host && <a href="/?display" target="_blank" rel="noopener">Open TV display ↗</a>}
+        {pairing}
+        {host && <button className="gold" disabled={!connected || !room.players.length}
           onClick={() => {
             if (confirm('Lock the roster and open the board preview? New players cannot join until you restart Quiz Night.')) send('start')
-          }}>Start game</button>
+          }}>Start game</button>}
       </nav>}
     </main>
   )
