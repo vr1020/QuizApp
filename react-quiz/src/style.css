@@ -149,3 +149,10 @@ summary { cursor: pointer; margin-bottom: 12px; }
   .editor-row { grid-template-columns: 1fr; }
   .actions label { width: 100%; }
 }
+
+.final h1 { font-size: clamp(32px, 7vw, 64px); }
+.final form { margin: 22px auto; }
+.final textarea { padding: 12px; font: inherit; resize: vertical; }
+.final .scores li { border: 1px solid #587ad1; border-radius: 6px; padding: 8px 14px; }
+.final-reveal { max-width: 640px; margin: 20px auto; }
+.final-reveal > div { margin-top: 12px; font-size: 24px; white-space: pre-wrap; }

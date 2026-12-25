@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Board from './Board'
 import Editor from './Editor'
+import FinalScreen from './FinalScreen'
 import { useLobby, view } from './useLobby'
 
 export default function App() {
@@ -12,11 +13,7 @@ export default function App() {
 
   if (!room) return <main><h1>Quiz Night</h1>Connecting to the lobby…</main>
   const status = !connected ? 'Reconnecting…' : error
-  if (view === 'player' && me && room.game) return <>
-    <Board room={room} host={false} send={send} connected={connected} />
-    <div role="alert">{status}</div>
-  </>
-  if (view === 'player') return (
+  if (view === 'player' && !(me && room.game)) return (
     <main className="phone">
       <h1>Quiz Night</h1>
       {me ? <>
@@ -71,7 +68,9 @@ export default function App() {
     }}>Pair host phone</button>)
 
   if (room.locked) return <>
-    <Board room={room} host={host} connected={connected} send={send} />
+    {room.final ?
+      <FinalScreen room={room} host={host} connected={connected} send={send} /> :
+      <Board room={room} host={host} connected={connected} send={send} />}
     <div role="alert">{status}</div>
     {pairing}
   </>

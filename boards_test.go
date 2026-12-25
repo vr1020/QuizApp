@@ -115,11 +115,12 @@ func TestCorrectionsAndEarlyExit(t *testing.T) {
 	}
 	s.reject(s.host, "choose", "Alice")
 	s.do(s.host, "end", "")
-	if s.game.Phase != "finished" {
-		t.Fatal("expected final standings")
+	if s.game.Phase != finalWager {
+		t.Fatal("expected final wagering")
 	}
 	q := setupTable(t)
 	q.do(q.host, "start", "")
+	q.do(q.host, "adjust", `{"name":"Alice","delta":200}`)
 	q.do(q.host, "end", "")
 	if q.game.Phase != "finished" || q.double {
 		t.Fatal("quick game advanced to double")

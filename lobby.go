@@ -28,10 +28,14 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
-	Draft    *boards `json:"draft,omitempty"`
-	Full     bool    `json:"full"`
-	CanUndo  bool    `json:"canUndo"`
-	MaxWager int     `json:"maxWager,omitempty"`
+	Tiebreak         int        `json:"tiebreak,omitempty"`
+	TiebreakEligible bool       `json:"tiebreakEligible,omitempty"`
+	LastTiebreak     bool       `json:"lastTiebreak,omitempty"`
+	Final            *finalView `json:"final,omitempty"`
+	Draft            *boards    `json:"draft,omitempty"`
+	Full             bool       `json:"full"`
+	CanUndo          bool       `json:"canUndo"`
+	MaxWager         int        `json:"maxWager,omitempty"`
 	state
 	Game         *game    `json:"game,omitempty"`
 	CanBuzz      bool     `json:"canBuzz"`
@@ -58,6 +62,8 @@ type client struct {
 	out     chan update
 }
 type lobby struct {
+	tiebreak    *tiebreak
+	final       *finalRound
 	boards      *boards
 	full        bool
 	specials    [squares]bool
@@ -183,6 +189,8 @@ func (l *lobby) apply(c *client, m command) string {
 		}
 	case "adjust", "undo", "end", "wager", "dailyReady", "choose", "pick", "open", "buzz", "correct", "incorrect", "close", "next":
 		return l.play(c, m)
+	case "finalWager", "finalStart", "finalResponse", "finalReveal", "finalJudge", "finalNext":
+		return l.playFinal(c, m)
 	case "address":
 		if c.view == "host" && !l.locked && len(l.seats) == 0 && l.remoteToken == "" && l.invite.code == "" {
 			for _, a := range l.addresses {

@@ -7,12 +7,26 @@ export const view = location.search === '?display' ? 'display'
 type Player = { name: string; online: boolean; tested: boolean; score: number }
 export type Category = { name: string; clues: { text: string; answer: string }[] }
 export type Lobby = {
+  tiebreak?: number
+  tiebreakEligible?: boolean
+  lastTiebreak?: boolean
+  final?: {
+    category: string
+    clue?: string
+    answer?: string
+    remaining: number
+    statuses: { name: string; submitted: boolean }[]
+    personal?: { maxWager: number; wager: number; wagered: boolean; response: string }
+    reveal?: { name: string; response: string; wager?: number; correct: boolean; score: number }
+    lastReveal: boolean
+  }
   draft?: Category[][]
   full: boolean
   canUndo: boolean
   maxWager?: number
   game?: {
     phase: 'board' | 'wager' | 'reading' | 'open' | 'answering' | 'reveal' | 'finished'
+      | 'finalWager' | 'finalWrite' | 'finalReady' | 'finalReveal'
     categories: string[]
     category: string
     daily: boolean
@@ -24,6 +38,7 @@ export type Lobby = {
     respondent: string
     result: string
     remaining: number
+    winner?: string
   }
   canBuzz: boolean
   answer?: string

@@ -2,7 +2,7 @@
 
 Quiz Night is a portable game show for a room full of friends. The idea is to run one executable on a laptop, put the board on a TV and let everyone join from a phone browser by scanning a QR code.
 
-The host will be able to choose a single board or a full game with a double round and a final wager. The plan includes customizable categories, optional OpenAI-generated clues, phone buzzers, live scoring and a private host remote. Once the clues are ready, the game should run over local Wi-Fi without internet access.
+Play a single board or a full game with Double Jeopardy and Final Jeopardy. Customize the boards, buzz in from phones and manage live scores from a private host remote. The game runs over local Wi-Fi without internet access. Optional OpenAI clue generation is planned.
 
 ## Run on Windows
 
@@ -10,7 +10,7 @@ Download the **QuizNight-windows-x64** artifact from a successful **Portable Win
 
 1. Connect the laptop and phones to the same trusted Wi-Fi network. Allow Quiz Night through Windows Firewall on private networks.
 2. Keep the console open. If the host screen doesn't open automatically, visit the address printed in the console on the laptop.
-3. Choose **Quick** for one board or **Full** for both boards. Use the sample clues or open **Edit boards** on the laptop before pairing. Select a category, edit the clues and answers, then choose **Apply changes**. Edits last for the current session.
+3. Choose **Quick** for one board or **Full** for both boards and Final Jeopardy. Use the sample clues or open **Edit boards** on the laptop before pairing. Select a category, edit the clues and answers, then choose **Apply changes**. Edits last for the current session.
 4. To host from a phone, choose **Pair host phone** before sharing your screen. Scan the private QR code within two minutes. Once your phone shows the roster and the laptop switches to the public lobby, mirror the laptop to the TV. To host from the laptop instead, choose **Open TV display** and share only that window.
 5. Players scan the QR code or enter the displayed address, choose a unique name and tap **Test buzzer**. A player can reconnect in the same browser while the server is running.
 6. **Start game** locks the roster. New players can no longer join. Press Ctrl+C in the console to end the session.
@@ -24,6 +24,14 @@ If phones cannot connect, check that the selected address belongs to the laptop'
 Select the square called by the player in control. Read the clue, tap **Ready to buzz** and judge the first player's spoken answer. After a miss, reopen buzzing for the remaining players or reveal the answer. On a Daily Double, the selecting player locks a wager on their phone before the clue appears. Only that player answers.
 
 Use **Undo last ruling** before reopening buzzing or choosing another clue. Once the answer has been revealed, changing the ruling won't reopen buzzing. Use **Adjust a score** to add or subtract dollars between clues or at the standings.
+
+## Final Jeopardy and ties
+
+In a Full game, players with positive scores can privately wager any whole-dollar amount from $0 up to their score. Choose **Lock wagers and show clue** to start the 30-second timer. Missing wagers default to $0. Responses save automatically as players type and lock when time expires.
+
+Choose **Reveal first response**, then judge each answer in order from lowest to highest pre-final score. Each ruling reveals the wager and updated total. Blank responses count as incorrect. Full games with no eligible players skip Final Jeopardy.
+
+If the highest score is tied at the end of either game format, only the tied players can buzz on the sudden-death clues. The first correct answer wins and scores stay the same. If nobody answers correctly after three clues, the tied players share the win.
 
 ## Build on Linux
 

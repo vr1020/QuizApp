@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	random "math/rand/v2"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -21,6 +22,7 @@ type game struct {
 	Respondent string          `json:"respondent"`
 	Result     string          `json:"result"`
 	Remaining  int64           `json:"remaining"`
+	Winner     string          `json:"winner,omitempty"`
 	index      int
 	deadline   time.Time
 	tried      map[*player]bool
@@ -56,6 +58,9 @@ func (l *lobby) board() *board {
 }
 
 func (l *lobby) currentClue() clue {
+	if l.tiebreak != nil {
+		return sampleTiebreakers[l.tiebreak.index]
+	}
 	i := l.game.index
 	return l.board()[i/rows].Clues[i%rows]
 }
@@ -101,7 +106,27 @@ func (l *lobby) endRound() {
 		l.beginRound(true)
 		return
 	}
-	l.game = game{}
+	if l.full && l.beginFinal() {
+		return
+	}
+	l.finishGame()
+}
+
+func (l *lobby) finishGame() {
+	l.last = nil
+	l.final = nil
+	leaders := l.leaders()
+	if len(leaders) > 1 {
+		l.startTiebreak(leaders)
+		return
+	}
+	l.showStandings("")
+}
+
+func (l *lobby) showStandings(winner string) {
+	l.last = nil
+	l.tiebreak = nil
+	l.game = game{Winner: winner}
 	l.game.transition("finished")
 }
 
@@ -154,7 +179,7 @@ func (l *lobby) rule(action string) {
 		if action == "correct" {
 			g.Control = p.Name
 		}
-		if action == "incorrect" && !g.Daily && !g.exposed && len(g.tried) < len(l.seats) {
+		if action == "incorrect" && !g.Daily && !g.exposed && l.hasBuzzers() {
 			g.transition("reading")
 		} else {
 			g.transition("reveal")
@@ -183,7 +208,15 @@ func (l *lobby) adjust(value string) string {
 	if json.Unmarshal([]byte(value), &change) == nil && change.Delta != 0 && change.Delta >= -1000000 && change.Delta <= 1000000 {
 		for _, p := range l.seats {
 			if p.Name == change.Name {
+				var previousLeaders []*player
+				if l.game.Phase == "finished" {
+					previousLeaders = l.leaders()
+				}
 				p.Score += change.Delta
+				if previousLeaders != nil && !slices.Equal(previousLeaders, l.leaders()) {
+					l.finishGame()
+					return ""
+				}
 				if l.double && l.game.Phase == "board" && l.game.Used == [squares]bool{} {
 					l.game.Control = l.lowest().Name
 				}
@@ -201,7 +234,7 @@ func (l *lobby) play(c *client, m command) string {
 		return ""
 	}
 	if m.Action == "buzz" {
-		if g.Phase == "open" && c.seat != nil && !g.tried[c.seat] {
+		if g.Phase == "open" && l.canBuzz(c.seat) {
 			g.tried[c.seat] = true
 			g.answer(c.seat.Name)
 		}
@@ -225,7 +258,7 @@ func (l *lobby) play(c *client, m command) string {
 	}
 	switch m.Action {
 	case "adjust":
-		if g.Phase == "board" || g.Phase == "finished" || g.Phase == "reveal" {
+		if l.tiebreak == nil && (g.Phase == "board" || g.Phase == "finished" || g.Phase == "reveal") {
 			return l.adjust(m.Value)
 		}
 	case "undo":
@@ -260,7 +293,7 @@ func (l *lobby) play(c *client, m command) string {
 			return ""
 		}
 	case "open":
-		if g.Phase == "reading" && !g.Daily && len(g.tried) < len(l.seats) {
+		if g.Phase == "reading" && !g.Daily && l.hasBuzzers() {
 			l.last = nil
 			g.Respondent = ""
 			g.Result = ""
@@ -279,6 +312,10 @@ func (l *lobby) play(c *client, m command) string {
 		}
 	case "next":
 		if g.Phase == "reveal" {
+			if l.tiebreak != nil {
+				l.nextTiebreak()
+				return ""
+			}
 			g.Used[g.index] = true
 			*g = game{Control: g.Control, Used: g.Used, Categories: g.Categories}
 			for _, used := range g.Used {
@@ -295,6 +332,11 @@ func (l *lobby) play(c *client, m command) string {
 }
 
 func (l *lobby) gameView(c *client, msg *update) {
+	if l.final != nil {
+		msg.Game = &game{Phase: l.game.Phase, Turn: l.game.Turn}
+		msg.Final = l.finalView(c, time.Now())
+		return
+	}
 	g := l.game
 	if g.Phase == "answering" {
 		g.Remaining = max(0, time.Until(g.deadline).Milliseconds())
@@ -304,7 +346,12 @@ func (l *lobby) gameView(c *client, msg *update) {
 	}
 	msg.Game = &g
 	msg.CanUndo = l.controls(c) && l.last != nil
-	msg.CanBuzz = g.Phase == "open" && c.seat != nil && !g.tried[c.seat]
+	msg.CanBuzz = g.Phase == "open" && l.canBuzz(c.seat)
+	if l.tiebreak != nil {
+		msg.Tiebreak = l.tiebreak.index + 1
+		msg.TiebreakEligible = slices.Contains(l.tiebreak.players, c.seat)
+		msg.LastTiebreak = msg.Tiebreak == len(sampleTiebreakers)
+	}
 	if g.Phase == "reveal" || (l.controls(c) && g.Text != "") {
 		msg.Answer = l.currentClue().Answer
 	}
