@@ -36,24 +36,16 @@ for quiz_secret in OPENAI_API_KEY QUIZ_NIGHT_TOKEN; do
 done
 ```
 
-Deploy the service. These commands assume both secrets use version 1. If you already rotated a secret, use its current version. The URL accepts HTTPS without a Google sign-in so Quiz Night can connect from other computers. The generation route verifies the Quiz Night token before calling OpenAI.
+Deploy or redeploy from the checkout you want to publish. The script defaults to Toronto and checks `/health` after deployment. The HTTPS URL accepts requests without a Google sign-in, and the generation route requires the Quiz Night token.
 
 ```bash
-gcloud run deploy quiz-night-generator --source generator \
-  --project="$quiz_project" --region="$quiz_region" \
-  --service-account="$quiz_runtime" --no-invoker-iam-check \
-  --set-secrets="OPENAI_API_KEY=OPENAI_API_KEY:1,QUIZ_NIGHT_TOKEN=QUIZ_NIGHT_TOKEN:1" \
-  --max=1 --concurrency=4 --timeout=95s
+bash generator/deploy.sh YOUR_PROJECT_ID
 ```
+
+You can pass a different region as the second argument. The script pins both secrets to version 1 by default. After a rotation, set `QUIZ_OPENAI_SECRET_VERSION` and/or `QUIZ_TOKEN_SECRET_VERSION` to the new version numbers when deploying.
 
 If the build service account lacks permissions, see the [Cloud Run source deployment roles](https://docs.cloud.google.com/run/docs/deploying-source-code#roles-required-to-deploy-from-source). The service uses a per-instance limit of 30 authorized generation requests per minute. The limit resets on instance restart and does not set a spending cap.
 
-Verify the deployed URL before sending a generation request.
-
-```bash
-quiz_url="$(gcloud run services describe quiz-night-generator \
-  --project="$quiz_project" --region="$quiz_region" --format='value(status.url)')"
-curl -i "$quiz_url/health"
-```
+The default generation model is `gpt-6-luna`. If the logs report a provider HTTP 404, check whether the configured model is still available to your OpenAI project. Set the Cloud Run environment variable `OPENAI_MODEL` to override the default. An existing override takes precedence when you redeploy.
 
 A real authenticated generation request uses your OpenAI account. For example, send a JSON body such as `{"kind":"categories","count":2,"difficulty":"normal","exclude":["Capitals"]}`. For clues, use `kind: "clues"`, add a `category`, and request one, three or five clues. The service returns categories or clue text, expected answers and acceptable variants for review.

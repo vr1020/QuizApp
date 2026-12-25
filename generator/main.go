@@ -52,7 +52,7 @@ func main() {
 	}
 	model := os.Getenv("OPENAI_MODEL")
 	if model == "" {
-		model = "gpt-5-mini"
+		model = "gpt-6-luna"
 	}
 	port := os.Getenv("PORT")
 	if port == "" {
