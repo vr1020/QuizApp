@@ -35,6 +35,13 @@ func gameFileRequest(path string, body []byte) *http.Request {
 	return r
 }
 
+func TestNewGameDefaultsToFull(t *testing.T) {
+	lobby := newLobby("9000")
+	if !lobby.full {
+		t.Fatal("a fresh game should default to Full")
+	}
+}
+
 func TestGameFileExportImportAndPlay(t *testing.T) {
 	for _, full := range []bool{false, true} {
 		t.Run(sampleGameFile(full).Format, func(t *testing.T) {
