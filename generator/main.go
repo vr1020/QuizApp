@@ -15,6 +15,7 @@ import (
 )
 
 type generationRequest struct {
+	VerifyOnline bool     `json:"verifyOnline,omitempty"`
 	Kind         string   `json:"kind"`
 	Count        int      `json:"count"`
 	Category     string   `json:"category"`
@@ -30,6 +31,7 @@ type generatedClue struct {
 }
 
 type generationResult struct {
+	Sources    []string        `json:"sources,omitempty"`
 	Categories []string        `json:"categories,omitempty"`
 	Clues      []generatedClue `json:"clues,omitempty"`
 }
@@ -129,6 +131,10 @@ func (s *service) generate(w http.ResponseWriter, r *http.Request) {
 	result, err := s.callOpenAI(r.Context(), req)
 	if err != nil {
 		log.Printf("generation failed: %v", err)
+		if errors.Is(err, errAnswerLeak) {
+			failure(w, http.StatusUnprocessableEntity, "A generated clue gives away its answer. Try this category again.")
+			return
+		}
 		failure(w, http.StatusBadGateway, "Generation failed. Please try again.")
 		return
 	}
@@ -149,7 +155,7 @@ func (r generationRequest) validate() error {
 	}
 	switch r.Kind {
 	case "categories":
-		if r.Count >= 1 && r.Count <= 13 {
+		if !r.VerifyOnline && r.Count >= 1 && r.Count <= 13 {
 			return nil
 		}
 	case "clues":

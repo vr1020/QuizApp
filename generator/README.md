@@ -49,3 +49,5 @@ If the build service account lacks permissions, see the [Cloud Run source deploy
 The default generation model is `gpt-6-luna`. If the logs report a provider HTTP 404, check whether the configured model is still available to your OpenAI project. Set the Cloud Run environment variable `OPENAI_MODEL` to override the default. An existing override takes precedence when you redeploy.
 
 A real authenticated generation request uses your OpenAI account. For example, send a JSON body such as `{"kind":"categories","count":2,"difficulty":"normal","exclude":["Capitals"]}`. For clues, use `kind: "clues"`, add a `category`, and request one, three or five clues. The service returns categories or clue text, expected answers and acceptable variants for review.
+
+Clue requests may set `verifyOnline: true` to add up to one OpenAI web search call using reference domains. This adds web search charges and returns the URLs consulted during that request. Category suggestions use no web search. The service also rejects generated clues that contain the expected answer or an accepted variant.
