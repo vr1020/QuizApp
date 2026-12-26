@@ -45,8 +45,22 @@ var sampleContent = gameContent{
 	Tiebreakers: sampleTiebreakers,
 }
 
+// Caller holds the lobby mutex.
+func (l *lobby) canConfigureContent() bool {
+	return !l.locked && l.remoteToken == "" && l.invite.code == ""
+}
+
+func (l *lobby) hasLaptopEditor() bool {
+	for c := range l.clients {
+		if c.view == "host" && c.editing {
+			return true
+		}
+	}
+	return false
+}
+
 func (l *lobby) edit(c *client, m command) string {
-	if c.view != "host" || !l.controls(c) || l.locked || l.invite.code != "" {
+	if c.view != "host" || !l.canConfigureContent() {
 		return "Edit on the laptop before pairing."
 	}
 	switch m.Action {

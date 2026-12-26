@@ -37,39 +37,31 @@ var authoringHTTP = &http.Client{
 	},
 }
 
-func laptopAuthoringRequest(r *http.Request) bool {
+func laptopRequest(r *http.Request) bool {
 	peer, _, err := net.SplitHostPort(r.RemoteAddr)
 	host, _, hostErr := net.SplitHostPort(r.Host)
 	return err == nil && hostErr == nil && peer == "127.0.0.1" && host == "127.0.0.1" &&
 		r.Header.Get("Origin") == "http://"+r.Host
 }
 
-// Caller holds the lobby mutex. Only the laptop editor can configure or use generation.
+// Caller holds the lobby mutex.
 func (l *lobby) canAuthor() bool {
-	if l.locked || l.remoteToken != "" || l.invite.code != "" {
-		return false
-	}
-	for c := range l.clients {
-		if c.view == "host" && c.editing {
-			return true
-		}
-	}
-	return false
+	return l.canConfigureContent() && l.hasLaptopEditor()
 }
 
-func readAuthoringJSON(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
+func readRequestJSON(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
 	return d.Decode(target) == nil && d.Decode(new(any)) == io.EOF
 }
 
 func (l *lobby) configureAuthoring(w http.ResponseWriter, r *http.Request) {
-	if !laptopAuthoringRequest(r) {
+	if !laptopRequest(r) {
 		http.Error(w, "Open the board editor on the laptop.", http.StatusForbidden)
 		return
 	}
 	var config authoringConfig
-	if !readAuthoringJSON(w, r, &config, 4096) {
+	if !readRequestJSON(w, r, &config, 4096) {
 		http.Error(w, "Invalid generator settings.", http.StatusBadRequest)
 		return
 	}
@@ -101,12 +93,12 @@ func (l *lobby) generateClues(w http.ResponseWriter, r *http.Request) {
 }
 
 func (l *lobby) proxyGeneration(w http.ResponseWriter, r *http.Request, client *http.Client) {
-	if !laptopAuthoringRequest(r) {
+	if !laptopRequest(r) {
 		http.Error(w, "Open the board editor on the laptop.", http.StatusForbidden)
 		return
 	}
 	var input authoringRequest
-	if !readAuthoringJSON(w, r, &input, 48<<10) || !input.valid() {
+	if !readRequestJSON(w, r, &input, 48<<10) || !input.valid() {
 		http.Error(w, "Invalid generation request.", http.StatusBadRequest)
 		return
 	}

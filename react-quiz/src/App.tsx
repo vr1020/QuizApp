@@ -1,15 +1,35 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Board from './Board'
 import Editor from './Editor'
 import FinalScreen from './FinalScreen'
+import { loadGameFile } from './gameFiles'
 import { useLobby, view } from './useLobby'
 
 export default function App() {
   const { room, error, connected, send } = useLobby()
   const [name, setName] = useState('')
+  const [loadingFile, setLoadingFile] = useState(false)
+  const [fileStatus, setFileStatus] = useState('')
+  const [fileError, setFileError] = useState('')
+  const gameFilePicker = useRef<HTMLInputElement>(null)
   const laptop = view === 'host'
   const host = (laptop && !room?.paired) || Boolean(room?.remoteToken)
   const me = room?.players.find(p => p.name === room.you)
+
+  async function load(file: File | undefined) {
+    if (!file || !confirm('Replace the current board with this game file?')) return
+    setFileStatus('')
+    setFileError('')
+    setLoadingFile(true)
+    try {
+      await loadGameFile(file)
+      setFileStatus('Loaded ' + file.name)
+    } catch (problem) {
+      setFileError(problem instanceof Error ? problem.message : 'Could not load the game file.')
+    } finally {
+      setLoadingFile(false)
+    }
+  }
 
   if (!room) return <main><h1>Quiz Night</h1>Connecting to the lobby…</main>
   const status = !connected ? 'Reconnecting…' : error
@@ -63,7 +83,7 @@ export default function App() {
     <button disabled={!connected} onClick={() => {
       if (confirm('Disconnect the phone and restore host controls here? Stop mirroring first.')) send('revoke')
     }}>{room.remoteOnline ? 'Phone connected' : 'Phone offline'} · Take over</button>
-    : <button disabled={!connected || !room.address} onClick={() => {
+    : <button disabled={!connected || !room.address || loadingFile} onClick={() => {
       if (confirm('Stop sharing this screen before showing the private host QR code. Continue?')) send('invite')
     }}>Pair host phone</button>)
 
@@ -79,11 +99,21 @@ export default function App() {
     <main className="lobby">
       <p>★ &nbsp; {host ? 'Host console' : 'Player lobby'} &nbsp; ★</p>
       <h1>Quiz Night</h1>
-      {host && <fieldset className="actions" disabled={!connected}>
+      {host && <fieldset className="actions" disabled={!connected || loadingFile}>
         <button aria-pressed={!room.full} onClick={() => send('format', 'quick')}>Quick · 1 board</button>
         <button aria-pressed={room.full} onClick={() => send('format', 'full')}>Full · 2 boards</button>
-        {laptop && <button onClick={() => send('edit')}>Edit boards</button>}
+        {laptop && <>
+          <button onClick={() => send('edit')}>Edit boards</button>
+          <button onClick={() => gameFilePicker.current?.click()}>Load game file</button>
+          <input type="file" accept=".json,application/json" hidden ref={gameFilePicker}
+            onChange={event => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              void load(file)
+            }} />
+        </>}
       </fieldset>}
+      {laptop && host && <div role="status">{loadingFile ? 'Loading game file…' : fileStatus}</div>}
       <div className={view === 'remote' ? 'remote' : 'columns'}>
         {view !== 'remote' && <div className="panel join">
           <h2>Scan to join</h2>
@@ -112,11 +142,11 @@ export default function App() {
           )}</ul>
         </div>
       </div>
-      <div role="alert">{status}</div>
+      <div role="alert">{status || (laptop && host ? fileError : '')}</div>
       {(host || laptop) && <nav>
         {laptop && host && <a href="/?display" target="_blank" rel="noopener">Open TV display ↗</a>}
         {pairing}
-        {host && <button className="gold" disabled={!connected || !room.players.length}
+        {host && <button className="gold" disabled={!connected || !room.players.length || loadingFile}
           onClick={() => {
             if (confirm('Lock the roster and start playing? New players cannot join until you restart Quiz Night.')) send('start')
           }}>Start game</button>}

@@ -85,7 +85,7 @@ type lobby struct {
 }
 
 func newLobby(port string) *lobby {
-	l := &lobby{clients: make(map[*client]bool)}
+	l := &lobby{clients: make(map[*client]bool), full: true}
 	interfaces, _ := net.Interfaces()
 	for _, iface := range interfaces {
 		if iface.Flags&net.FlagUp == 0 {

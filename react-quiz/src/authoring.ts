@@ -16,14 +16,31 @@ export async function authoringPost<T>(path: 'config' | 'generate', body: object
 
 type Settings = { difficulty: string; instructions: string }
 type Generation = { kind: 'categories' | 'clues'; count: number; category?: string }
+export type GenerationTarget = 'first' | 'double' | 'final' | 'tiebreakers'
+
+const targets: Record<GenerationTarget, string> = {
+  first: 'Round one. Use the selected difficulty and build toward harder clues within each category.',
+  double: 'Double Jeopardy. Use more challenging material than round one at the selected difficulty.',
+  final: 'Final Jeopardy. Use a category suited to one substantial clue with a clear answer.',
+  tiebreakers: 'Sudden-death tiebreakers. Use standalone clues with short, unambiguous spoken answers.',
+}
 
 const normalized = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase()
 
 export async function generate(
-  request: Generation, settings: Settings, exclude: string[], signal: AbortSignal,
+  request: Generation, settings: Settings, target: GenerationTarget, exclude: string[], signal: AbortSignal,
 ) {
   const unique = [...new Set(exclude.filter(text => text.trim()))]
-  const body = { ...request, ...settings, exclude: unique.slice(-70) }
+  const preferences = settings.instructions.trim()
+  const body = {
+    ...request,
+    difficulty: settings.difficulty,
+    instructions: [
+      'Generation target: ' + targets[target],
+      preferences && 'Follow these game-wide host instructions in this request too:\n' + preferences,
+    ].filter(Boolean).join('\n\n'),
+    exclude: unique.slice(-70),
+  }
   const encoder = new TextEncoder()
   while (body.exclude.length && encoder.encode(JSON.stringify(body)).length > 44 * 1024) {
     body.exclude.shift()

@@ -10,7 +10,7 @@ Download the **QuizNight-windows-x64** artifact from a successful **Portable Win
 
 1. Connect the laptop and phones to the same trusted Wi-Fi network. Allow Quiz Night through Windows Firewall on private networks.
 2. Keep the console open. If the host screen doesn't open automatically, visit the address printed in the console on the laptop.
-3. Choose **Quick** for one board or **Full** for both boards and Final Jeopardy. Use the sample clues or open **Edit boards** on the laptop before pairing. Select a category, edit the clues and answers, then choose **Apply changes**. Edits last for the current session.
+3. A new game defaults to **Full**, with both boards and Final Jeopardy. Choose **Quick** for one board. Use the sample clues or open **Edit boards** on the laptop before pairing. Select a category, edit the clues and answers, then choose **Apply changes**. Edits last for the current session.
 4. To host from a phone, choose **Pair host phone** before sharing your screen. Scan the private QR code within two minutes. Once your phone shows the roster and the laptop switches to the public lobby, mirror the laptop to the TV. To host from the laptop instead, choose **Open TV display** and share only that window.
 5. Players scan the QR code or enter the displayed address, choose a unique name and tap **Test buzzer**. A player can reconnect in the same browser while the server is running.
 6. **Start game** locks the roster. New players can no longer join. Press Ctrl+C in the console to end the session.
@@ -23,7 +23,13 @@ If phones cannot connect, check that the selected address belongs to the laptop'
 
 Open **Edit boards** on the laptop before pairing a host phone. Under **AI generator**, enter your Quiz Night access token. The generator URL is prefilled and can be changed if you deploy your own [generator service](generator/README.md). The OpenAI key stays on the service. Quiz Night keeps the access token for the current session.
 
-To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. **Generate the rest** fills the empty category slots, including Final Jeopardy in a Full game. Review the category names, then choose a difficulty or add instructions before selecting **Generate missing clues**. This also fills the three spare tiebreaker clues. Use the **Final Jeopardy** and **Tiebreakers** tabs to review, edit or regenerate those clues and their answers before choosing **Apply changes**.
+To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. Set the difficulty and any optional instructions before generating. These settings apply to all newly generated categories and clues, including Final Jeopardy and the tiebreakers. **Generate the rest** fills empty category slots. After reviewing the category names, choose **Generate missing clues** to fill empty clues, or **Regenerate all clues** to replace existing clues while keeping the category names. Review the generated content before choosing **Apply changes**.
+
+## Save and load a game
+
+In **Edit boards**, review the clues and choose **Save game file**. Your browser downloads a `.quiznight.json` file. Save or copy it beside `QuizNight.exe` on a USB drive if you want to take it to another laptop. You can still apply and play the board in the current session.
+
+On the laptop lobby, choose **Load game file** before pairing the host phone or starting the game. Quiz Night loads the categories and answers and selects the saved Quick or Full format. You can edit the loaded board or start playing without an internet connection or a generator token. Game files include the answer key and are intended for the host.
 
 ## Hosting a round
 

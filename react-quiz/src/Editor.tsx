@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { authoringPost, defaultGeneratorURL, generate } from './authoring'
+import type { GenerationTarget } from './authoring'
+import { downloadGameFile } from './gameFiles'
 import type { Clue, GameContent } from './useLobby'
 
 type Props = {
@@ -20,7 +22,16 @@ const activeClues = (draft: GameContent, full: boolean) => [
   ...(full ? [draft.final.clue] : []),
   ...draft.tiebreakers,
 ]
-type Tab = 'first' | 'double' | 'final' | 'tiebreakers'
+type Tab = GenerationTarget
+
+const targetLabels: Record<GenerationTarget, string> = {
+  first: 'Round one', double: 'Double Jeopardy', final: 'Final Jeopardy', tiebreakers: 'Tiebreakers',
+}
+
+const categoryNames = (draft: GameContent, full: boolean) => [
+  ...activeBoards(draft, full).flatMap(board => board.map(item => item.name)),
+  ...(full ? [draft.final.category] : []),
+]
 
 function ClueEditor({ clue, label, canGenerate, onEdit, onGenerate }: {
   clue: Clue
@@ -61,6 +72,7 @@ export default function Editor({ initial, full, connected, status, authoringURL,
   const [instructions, setInstructions] = useState('')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
+  const [fileStatus, setFileStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
@@ -69,11 +81,7 @@ export default function Editor({ initial, full, connected, status, authoringURL,
   const round = tab === 'double' ? 1 : 0
   const onBoard = tab === 'first' || tab === 'double'
   const category = draft.boards[round][column]
-  const activeNames = [
-    ...activeBoards(draft, full).flatMap(board => board.map(item => item.name)),
-    ...(full ? [draft.final.category] : []),
-  ]
-  const blankCount = activeNames.filter(name => !name.trim()).length
+  const blankCount = categoryNames(draft, full).filter(name => !name.trim()).length
   const missingClues = activeClues(draft, full).filter(needsClue).length
   const ready = connected && Boolean(authoringURL)
 
@@ -113,58 +121,63 @@ export default function Editor({ initial, full, connected, status, authoringURL,
   function suggest(replaceSelected = false) {
     if (replaceSelected && visibleClues(draft).some(hasContent) &&
       !confirm('Replace this category and clear its clues?')) return
+
     void run(async signal => {
-      setProgress('Generating category names…')
-      const includeFinal = replaceSelected ? tab === 'final' : full && !draft.final.category.trim()
-      const { categories } = await generate(
-        { kind: 'categories', count: replaceSelected ? 1 : blankCount },
-        includeFinal
-          ? { ...settings, instructions: [instructions.trim(), 'Make the last category suitable for a single challenging final clue.'].filter(Boolean).join('\n') }
-          : settings,
-        activeNames, signal,
-      )
       const copy = structuredClone(draft)
-      if (replaceSelected && tab === 'final') {
-        copy.final = { category: categories![0], clue: blankClue() }
-      } else if (replaceSelected) {
-        copy.boards[round][column] = { name: categories![0], clues: Array.from({ length: 5 }, blankClue) }
-      } else {
-        let next = 0
-        for (const board of activeBoards(copy, full)) {
-          for (const item of board) {
-            if (item.name.trim()) continue
-            item.name = categories![next++]
-            item.clues = Array.from({ length: 5 }, blankClue)
-          }
-        }
-        if (full && !copy.final.category.trim()) {
-          copy.final = { category: categories![next], clue: blankClue() }
-        }
+
+      async function suggestNames(count: number, target: GenerationTarget) {
+        setProgress('Generating categories for ' + targetLabels[target] + '…')
+        const { categories } = await generate(
+          { kind: 'categories', count }, settings, target, categoryNames(copy, full), signal,
+        )
+        return categories!
       }
-      setDraft(copy)
+
+      if (replaceSelected) {
+        const [name] = await suggestNames(1, tab)
+        if (tab === 'final') copy.final = { category: name, clue: blankClue() }
+        else copy.boards[round][column] = { name, clues: Array.from({ length: 5 }, blankClue) }
+        setDraft(copy)
+        return
+      }
+
+      for (const [index, board] of activeBoards(copy, full).entries()) {
+        const empty = board.filter(item => !item.name.trim())
+        if (!empty.length) continue
+        const names = await suggestNames(empty.length, index === 0 ? 'first' : 'double')
+        empty.forEach((item, slot) => {
+          item.name = names[slot]
+          item.clues = Array.from({ length: 5 }, blankClue)
+        })
+        setDraft(structuredClone(copy))
+      }
+
+      if (full && !copy.final.category.trim()) {
+        const [name] = await suggestNames(1, 'final')
+        copy.final = { category: name, clue: blankClue() }
+        setDraft(copy)
+      }
     })
   }
 
-  function fillClues(singleRow?: number) {
+  function fillClues(mode: 'missing' | 'all' = 'missing', singleRow?: number) {
+    if (mode === 'all' && !confirm('Replace all clues and answers for this game? Category names will stay.')) return
     if (singleRow !== undefined && hasContent(visibleClues(draft)[singleRow]) &&
       !confirm('Replace this clue and its answers?')) return
 
     void run(async signal => {
       const copy = structuredClone(draft)
-      const finalGuidance = 'This is the final clue. Aim for a substantial clue with one clear answer.'
-      const spareGuidance = 'Write standalone sudden-death clues on varied topics with short, unambiguous spoken answers.'
 
-      async function fill(items: Clue[], name: string, guidance = '', row?: number) {
-        const missing = row === undefined ? items.filter(needsClue) : [items[row]]
-        if (!missing.length) return
-        setProgress('Generating clues for ' + name + '…')
-        const count = missing.length % 2 === 0 ? missing.length + 1 : missing.length
+      async function fill(items: Clue[], name: string, target: GenerationTarget, row?: number) {
+        const selected = row !== undefined ? [items[row]] : mode === 'all' ? items : items.filter(needsClue)
+        if (!selected.length) return
+        setProgress('Generating ' + targetLabels[target] + ' clues for ' + name + '…')
+        const count = selected.length % 2 === 0 ? selected.length + 1 : selected.length
         const result = await generate(
-          { kind: 'clues', count, category: name },
-          { ...settings, instructions: [instructions.trim(), guidance].filter(Boolean).join('\n') },
+          { kind: 'clues', count, category: name }, settings, target,
           activeClues(copy, full).map(clue => clue.text), signal,
         )
-        missing.forEach((clue, i) => {
+        selected.forEach((clue, i) => {
           const generated = result.clues![i]
           Object.assign(clue, generated, { variants: generated.variants ?? [] })
         })
@@ -172,27 +185,39 @@ export default function Editor({ initial, full, connected, status, authoringURL,
       }
 
       if (singleRow !== undefined) {
-        if (tab === 'final') await fill([copy.final.clue], copy.final.category, finalGuidance, singleRow)
-        else if (tab === 'tiebreakers') await fill(copy.tiebreakers, 'Mixed trivia', spareGuidance, singleRow)
-        else await fill(copy.boards[round][column].clues, category.name, '', singleRow)
+        if (tab === 'final') await fill([copy.final.clue], copy.final.category, tab, singleRow)
+        else if (tab === 'tiebreakers') await fill(copy.tiebreakers, 'Mixed trivia', tab, singleRow)
+        else await fill(copy.boards[round][column].clues, category.name, tab, singleRow)
         return
       }
 
-      for (const board of activeBoards(copy, full)) {
-        for (const item of board) await fill(item.clues, item.name)
+      for (const [index, board] of activeBoards(copy, full).entries()) {
+        for (const item of board) await fill(item.clues, item.name, index === 0 ? 'first' : 'double')
       }
-      if (full) await fill([copy.final.clue], copy.final.category, finalGuidance)
-      await fill(copy.tiebreakers, 'Mixed trivia', spareGuidance)
+      if (full) await fill([copy.final.clue], copy.final.category, 'final')
+      await fill(copy.tiebreakers, 'Mixed trivia', 'tiebreakers')
     })
   }
 
-  function save() {
-    setError('')
+  function cleanDraft() {
     const clean = structuredClone(draft)
     for (const clue of activeClues(clean, full)) {
       clue.variants = clue.variants?.map(value => value.trim()).filter(Boolean)
     }
-    send('save', JSON.stringify(clean))
+    return clean
+  }
+
+  function save() {
+    setError('')
+    send('save', JSON.stringify(cleanDraft()))
+  }
+
+  function download() {
+    setFileStatus('')
+    void run(async signal => {
+      await downloadGameFile(cleanDraft(), full, signal)
+      setFileStatus('Download started. You can still apply this board to play now.')
+    })
   }
 
   function resetDraft() {
@@ -220,9 +245,11 @@ export default function Editor({ initial, full, connected, status, authoringURL,
     <h1>Edit boards</h1>
     <nav>
       <button onClick={() => send('discard')} disabled={!connected || busy}>Discard changes</button>
+      <button onClick={download} disabled={!connected || busy}>Save game file</button>
       <button className="gold" onClick={save} disabled={!connected || busy}>Apply changes</button>
     </nav>
     <div role="alert">{error || status}</div>
+    {fileStatus && <div role="status">{fileStatus}</div>}
     {progress && <div className="actions" role="status">
       {progress} <button onClick={() => controller.current?.abort()}>Cancel</button>
     </div>}
@@ -261,7 +288,7 @@ export default function Editor({ initial, full, connected, status, authoringURL,
         <option value="normal">Normal</option>
         <option value="hard">Hard</option>
       </select></label>
-      <label>Optional instructions
+      <label>Optional instructions for all rounds
         <textarea rows={2} maxLength={500} value={instructions} onChange={e => setInstructions(e.target.value)} />
       </label>
     </fieldset>
@@ -270,6 +297,8 @@ export default function Editor({ initial, full, connected, status, authoringURL,
       <button disabled={!ready || blankCount === 0} onClick={() => suggest()}>Generate the rest</button>
       <button className="gold" disabled={!ready || blankCount > 0 || missingClues === 0}
         onClick={() => fillClues()}>Generate missing clues</button>
+      <button disabled={!ready || blankCount > 0 || !activeClues(draft, full).some(hasContent)}
+        onClick={() => fillClues('all')}>Regenerate all clues</button>
     </fieldset>
 
     <div className="actions" role="group" aria-label="Content to edit">
@@ -301,7 +330,7 @@ export default function Editor({ initial, full, connected, status, authoringURL,
           canGenerate={ready && (tab === 'tiebreakers' ||
             Boolean((tab === 'final' ? draft.final.category : category.name).trim()))}
           onEdit={value => edit(copy => Object.assign(visibleClues(copy)[i], value))}
-          onGenerate={() => fillClues(i)} />)}
+          onGenerate={() => fillClues('missing', i)} />)}
     </fieldset>
   </main>
 }
