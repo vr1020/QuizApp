@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import Board from './Board'
 import Editor from './Editor'
 import FinalScreen from './FinalScreen'
+import { useDisplaySound } from './displaySound'
 import { loadGameFile } from './gameFiles'
 import { useLobby, view } from './useLobby'
 
@@ -12,6 +13,7 @@ export default function App() {
   const [fileStatus, setFileStatus] = useState('')
   const [fileError, setFileError] = useState('')
   const gameFilePicker = useRef<HTMLInputElement>(null)
+  const sound = useDisplaySound(room?.sound)
   const laptop = view === 'host'
   const host = (laptop && !room?.paired) || Boolean(room?.remoteToken)
   const me = room?.players.find(p => p.name === room.you)
@@ -33,6 +35,17 @@ export default function App() {
 
   if (!room) return <main><h1>Quiz Night</h1>Connecting to the lobby…</main>
   const status = !connected ? 'Reconnecting…' : error
+  const displayTools = (laptop || view === 'display') && <div className="actions display-tools">
+    <button onClick={() => void sound.toggle()}>
+      {sound.enabled ? 'Mute sound' : 'Enable sound'}
+    </button>
+    {(view === 'display' || room.paired) && document.fullscreenEnabled &&
+      <button onClick={() => {
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+        else void document.documentElement.requestFullscreen().catch(() => {})
+      }}>Toggle full screen</button>}
+    {sound.error && <span role="status">{sound.error}</span>}
+  </div>
   if (view === 'player' && !(me && room.game)) return (
     <main className="phone">
       <h1>Quiz Night</h1>
@@ -92,6 +105,8 @@ export default function App() {
       <FinalScreen room={room} host={host} connected={connected} send={send} /> :
       <Board room={room} host={host} connected={connected} send={send} />}
     <div role="alert">{status}</div>
+    {room.recoveryWarning && <div role="status">{room.recoveryWarning}</div>}
+    {displayTools}
     {pairing}
   </>
 
@@ -143,6 +158,8 @@ export default function App() {
         </div>
       </div>
       <div role="alert">{status || (laptop && host ? fileError : '')}</div>
+      {room.recoveryWarning && <div role="status">{room.recoveryWarning}</div>}
+      {displayTools}
       {(host || laptop) && <nav>
         {laptop && host && <a href="/?display" target="_blank" rel="noopener">Open TV display ↗</a>}
         {pairing}

@@ -103,6 +103,11 @@ func (l *lobby) playFinal(c *client, m command) string {
 	case "finalJudge":
 		if l.game.Phase == finalReveal && (m.Value == "correct" || m.Value == "incorrect") &&
 			round.judge(m.Value == "correct", now) {
+			if round.entries[round.revealIndex].correct {
+				l.playSound("correct")
+			} else {
+				l.playSound("incorrect")
+			}
 			l.game.transition(finalReveal)
 			return ""
 		}

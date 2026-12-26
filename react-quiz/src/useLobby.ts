@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { SoundCue } from './displaySound'
 
 export const view = location.search === '?display' ? 'display'
   : location.search === '?remote' ? 'remote'
@@ -13,6 +14,9 @@ export type GameContent = {
   tiebreakers: Clue[]
 }
 export type Lobby = {
+  recovered?: boolean
+  recoveryWarning?: string
+  sound?: SoundCue
   authoringURL?: string
   variants?: string[]
   tiebreak?: number
@@ -79,6 +83,8 @@ export function useLobby() {
     if (invite) history.replaceState(null, '', location.pathname + location.search)
     function connect() {
       let awaitingResume = Boolean(token || invite || remote)
+      let firstSnapshot = true
+      let initialSound: string | undefined
       const ws = new WebSocket(`ws://${location.host}/ws?view=${view}`)
       socket.current = ws
       ws.onopen = () => {
@@ -93,6 +99,12 @@ export function useLobby() {
         // Wait for the resume reply before showing the join form.
         if (awaitingResume && !data.you && !data.remoteToken && !data.error) return
         awaitingResume = false
+        // A reconnect receives the most recent cue as history, not a new event.
+        if (firstSnapshot) {
+          initialSound = data.sound?.id
+          firstSnapshot = false
+        }
+        if (data.sound?.id === initialSound) delete data.sound
         if (data.error) setError(data.error)
         if (view === 'remote') {
           invite = ''

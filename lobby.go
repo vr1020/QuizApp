@@ -28,6 +28,9 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
+	Recovered        bool         `json:"recovered,omitempty"`
+	RecoveryWarning  string       `json:"recoveryWarning,omitempty"`
+	Sound            *soundCue    `json:"sound,omitempty"`
 	AuthoringURL     string       `json:"authoringURL,omitempty"`
 	Variants         []string     `json:"variants,omitempty"`
 	Tiebreak         int          `json:"tiebreak,omitempty"`
@@ -64,28 +67,33 @@ type client struct {
 	out     chan update
 }
 type lobby struct {
-	authoring     authoringConfig
-	authoringBusy bool
-	tiebreak      *tiebreak
-	final         *finalRound
-	customContent *gameContent
-	full          bool
-	specials      [squares]bool
-	last          *ruling
-	game          game
-	mu            sync.Mutex
-	clients       map[*client]bool
-	seats         []*player
-	addresses     []string
-	address       string
-	locked        bool
-	double        bool
-	invite        invitation
-	remoteToken   string
+	port            string
+	recoveryPath    string
+	recovered       bool
+	recoveryWarning string
+	sound           *soundCue
+	authoring       authoringConfig
+	authoringBusy   bool
+	tiebreak        *tiebreak
+	final           *finalRound
+	customContent   *gameContent
+	full            bool
+	specials        [squares]bool
+	last            *ruling
+	game            game
+	mu              sync.Mutex
+	clients         map[*client]bool
+	seats           []*player
+	addresses       []string
+	address         string
+	locked          bool
+	double          bool
+	invite          invitation
+	remoteToken     string
 }
 
 func newLobby(port string) *lobby {
-	l := &lobby{clients: make(map[*client]bool), full: true}
+	l := &lobby{clients: make(map[*client]bool), full: true, port: port}
 	interfaces, _ := net.Interfaces()
 	for _, iface := range interfaces {
 		if iface.Flags&net.FlagUp == 0 {
@@ -168,6 +176,9 @@ func (l *lobby) apply(c *client, m command) string {
 		return ""
 	case "test":
 		if c.seat != nil && !l.locked {
+			if !c.seat.Tested {
+				l.playSound("buzz")
+			}
 			c.seat.Tested = true
 			return ""
 		}
@@ -226,6 +237,9 @@ func (l *lobby) publish(sender *client, err string) {
 	}
 	for c := range l.clients {
 		msg := update{state: snapshot, Full: l.full}
+		if c.view == "host" || c.view == "display" {
+			msg.Sound = l.sound
+		}
 		if c.editing && c.view == "host" && l.controls(c) && !l.locked && l.invite.code == "" {
 			msg.Draft = l.content()
 			msg.AuthoringURL = l.authoring.URL

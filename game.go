@@ -163,6 +163,23 @@ func (g *game) answer(name string) {
 	g.transition("answering")
 }
 
+func (l *lobby) startAnswer(name string) {
+	l.game.answer(name)
+	l.scheduleAnswerTimeout()
+}
+
+func (l *lobby) scheduleAnswerTimeout() {
+	turn := l.game.Turn
+	time.AfterFunc(time.Until(l.game.deadline), func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.game.Phase == "answering" && l.game.Turn == turn {
+			l.playSound("timeout")
+			l.publish(nil, "")
+		}
+	})
+}
+
 func (l *lobby) rule(action string) {
 	g := &l.game
 	for _, p := range l.seats {
@@ -176,6 +193,7 @@ func (l *lobby) rule(action string) {
 		l.last = &ruling{before: *g, player: p, delta: delta, double: l.double, specials: l.specials}
 		p.Score += delta
 		g.Result = action
+		l.playSound(action)
 		if action == "correct" {
 			g.Control = p.Name
 		}
@@ -195,8 +213,8 @@ func (l *lobby) undo() {
 	g := last.before
 	// Once an answer has been public, a correction cannot reopen that clue.
 	g.exposed = g.exposed || l.game.Phase != "reading"
-	g.answer(g.Respondent)
 	l.game = g
+	l.startAnswer(g.Respondent)
 	l.last = nil
 }
 
@@ -236,7 +254,8 @@ func (l *lobby) play(c *client, m command) string {
 	if m.Action == "buzz" {
 		if g.Phase == "open" && l.canBuzz(c.seat) {
 			g.tried[c.seat] = true
-			g.answer(c.seat.Name)
+			l.startAnswer(c.seat.Name)
+			l.playSound("buzz")
 		}
 		return ""
 	}
@@ -289,7 +308,7 @@ func (l *lobby) play(c *client, m command) string {
 		}
 	case "dailyReady":
 		if g.Phase == "reading" && g.Daily {
-			g.answer(g.Control)
+			l.startAnswer(g.Control)
 			return ""
 		}
 	case "open":

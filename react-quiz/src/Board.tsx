@@ -12,56 +12,24 @@ export function money(score: number) {
   return (score < 0 ? '−$' : '$') + Math.abs(score)
 }
 
-export function Countdown({ remaining, timeout }: { remaining: number; timeout?: () => void }) {
+export function Countdown({ remaining }: { remaining: number }) {
   const [seconds, setSeconds] = useState(Math.ceil(remaining / 1000))
   const deadline = useRef(Date.now() + remaining)
-  const sounded = useRef(false)
   useEffect(() => {
     deadline.current = Math.min(deadline.current, Date.now() + remaining)
     const timer = window.setInterval(() => {
       const left = Math.ceil((deadline.current - Date.now()) / 1000)
       setSeconds(left)
-      if (left <= 0) {
-        clearInterval(timer)
-        if (!sounded.current) timeout?.()
-        sounded.current = true
-      }
+      if (left <= 0) clearInterval(timer)
     }, 100)
     return () => clearInterval(timer)
-  }, [remaining, timeout])
+  }, [remaining])
   return <strong>{seconds > 0 ? seconds + 's' : 'Time’s up'}</strong>
 }
 
 export default function Board({ room, connected, host, send }: Props) {
-  const audio = useRef<AudioContext | null>(null)
-  const [muted, setMuted] = useState(false)
-  function tone(hz: number) {
-    const ctx = audio.current
-    if (!ctx || muted || !host) return
-    const oscillator = ctx.createOscillator()
-    const volume = ctx.createGain()
-    oscillator.frequency.value = hz
-    volume.gain.setValueAtTime(0.25, ctx.currentTime)
-    volume.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55)
-    oscillator.connect(volume).connect(ctx.destination)
-    oscillator.start()
-    oscillator.stop(ctx.currentTime + 0.55)
-  }
-  function act(action: string, value?: string) {
-    if (host && !muted && window.AudioContext) {
-      audio.current ??= new AudioContext()
-      void audio.current.resume()
-    }
-    send(action, value)
-  }
-
   const game = room.game!
   const { phase, control, respondent, result, used } = game
-  useEffect(() => {
-    if (phase === 'answering') tone(520)
-    if (result) tone(result === 'correct' ? 880 : 165)
-  }, [game.turn])
-
   const me = room.players.find(p => p.name === room.you)
   const finished = phase === 'finished'
   const tiebreak = Boolean(room.tiebreak)
@@ -79,7 +47,7 @@ export default function Board({ room, connected, host, send }: Props) {
     result ? respondent + (result === 'correct' ? ' got it right!' : ' missed') :
     phase === 'reading' ? 'Wait for the host' : ''
   const timer = phase === 'answering' &&
-    <Countdown key={game.turn} remaining={game.remaining} timeout={() => tone(280)} />
+    <Countdown key={game.turn} remaining={game.remaining} />
 
   if (me && !finished) return (
     <main className="phone">
@@ -90,7 +58,7 @@ export default function Board({ room, connected, host, send }: Props) {
         {phase === 'wager' && room.maxWager ?
           <form onSubmit={e => {
             e.preventDefault()
-            act('wager', String(new FormData(e.currentTarget).get('amount')))
+            send('wager', String(new FormData(e.currentTarget).get('amount')))
           }}>
             <label htmlFor="amount">Wager $5 to {money(room.maxWager)}</label>
             <input name="amount" id="amount" type="number" inputMode="numeric"
@@ -99,7 +67,7 @@ export default function Board({ room, connected, host, send }: Props) {
           </form> : <div role="status">{message} {timer}</div>}
       </> : <>
         <button className="buzzer" disabled={!connected || !room.canBuzz}
-          onClick={() => act('buzz')}>{room.canBuzz ? 'BUZZ!' : 'Locked'}</button>
+          onClick={() => send('buzz')}>{room.canBuzz ? 'BUZZ!' : 'Locked'}</button>
         <div role="status">{buzzStatus || message} {timer}</div>
       </>}
       {room.answer && <h2>{room.answer}</h2>}
@@ -114,7 +82,7 @@ export default function Board({ room, connected, host, send }: Props) {
       </> : phase === 'board' ? <>
         <h2>{room.double ? 'Double Jeopardy' : 'Round one'} · {control} picks next</h2>
         {host && first && <label>First pick <select disabled={!connected} value={control}
-          onChange={e => act('choose', e.target.value)}>
+          onChange={e => send('choose', e.target.value)}>
           {room.players.filter(p => !room.double || p.score === standings.at(-1)!.score)
             .map(p => <option key={p.name}>{p.name}</option>)}
         </select></label>}
@@ -126,14 +94,14 @@ export default function Board({ room, connected, host, send }: Props) {
                 const value = money((row + 1) * (room.double ? 400 : 200))
                 return <button key={row} disabled={!connected || !host || spent}
                   className={spent ? 'spent' : ''} aria-label={name + ' ' + value}
-                  onClick={() => act('pick', String(column * 5 + row))}>
+                  onClick={() => send('pick', String(column * 5 + row))}>
                   {spent ? '—' : value}
                 </button>
               })}
             </div>)}
         </div>
         {host && <button disabled={!connected} onClick={() => {
-          if (confirm('Skip the remaining clues and advance to ' + endLabel + '?')) act('end')
+          if (confirm('Skip the remaining clues and advance to ' + endLabel + '?')) send('end')
         }}>End round early</button>}
       </> : <>
         <p>{game.daily && 'Daily Double · '}{heading}</p>
@@ -144,19 +112,19 @@ export default function Board({ room, connected, host, send }: Props) {
         {host && Boolean(room.variants?.length) &&
           <div className="answer-variants">Also accept {room.variants?.join(' · ')}</div>}
         {host && <fieldset className="actions" disabled={!connected}>
-          {phase === 'reading' && <button className="gold" onClick={() => act(game.daily ? 'dailyReady' : 'open')}>
+          {phase === 'reading' && <button className="gold" onClick={() => send(game.daily ? 'dailyReady' : 'open')}>
             {game.daily ? 'Start answer timer' : result ? 'Reopen buzzing' : 'Ready to buzz'}</button>}
           {!game.daily && (phase === 'reading' || phase === 'open') &&
-            <button onClick={() => act('close')}>Reveal without scoring</button>}
+            <button onClick={() => send('close')}>Reveal without scoring</button>}
           {phase === 'answering' && <>
-            <button className="gold" onClick={() => act('correct')}>
+            <button className="gold" onClick={() => send('correct')}>
               {tiebreak ? 'Correct' : 'Correct +' + money(game.value)}
             </button>
-            <button onClick={() => act('incorrect')}>
+            <button onClick={() => send('incorrect')}>
               {tiebreak ? 'Incorrect' : 'Incorrect −' + money(game.value)}
             </button>
           </>}
-          {phase === 'reveal' && <button className="gold" onClick={() => act('next')}>
+          {phase === 'reveal' && <button className="gold" onClick={() => send('next')}>
             {tiebreak ? (result === 'correct' || room.lastTiebreak ? 'Final scores' : 'Next tiebreaker') :
               used.filter(v => !v).length === 1 ? endLabel : 'Back to board'}</button>}
         </fieldset>}
@@ -167,14 +135,14 @@ export default function Board({ room, connected, host, send }: Props) {
             {p.name}{!p.online && ' (offline)'} <b>{money(p.score)}</b>
           </div>)}
       </div>
-      {host && room.canUndo && <button disabled={!connected} onClick={() => act('undo')}>Undo last ruling</button>}
+      {host && room.canUndo && <button disabled={!connected} onClick={() => send('undo')}>Undo last ruling</button>}
       {host && !tiebreak && (finished || phase === 'board' || phase === 'reveal') &&
         <details className="correction">
           <summary>Adjust a score</summary>
           <form onSubmit={e => {
             e.preventDefault()
             const form = new FormData(e.currentTarget)
-            act('adjust', JSON.stringify({ name: form.get('player'), delta: Number(form.get('delta')) }))
+            send('adjust', JSON.stringify({ name: form.get('player'), delta: Number(form.get('delta')) }))
             e.currentTarget.reset()
           }}>
             <select name="player" aria-label="Player">
@@ -186,7 +154,6 @@ export default function Board({ room, connected, host, send }: Props) {
             <button disabled={!connected}>Apply adjustment</button>
           </form>
         </details>}
-      {host && !finished && <button onClick={() => setMuted(!muted)}>{muted ? 'Unmute' : 'Mute'}</button>}
     </main>
   )
 }
