@@ -28,14 +28,16 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
-	Tiebreak         int        `json:"tiebreak,omitempty"`
-	TiebreakEligible bool       `json:"tiebreakEligible,omitempty"`
-	LastTiebreak     bool       `json:"lastTiebreak,omitempty"`
-	Final            *finalView `json:"final,omitempty"`
-	Draft            *boards    `json:"draft,omitempty"`
-	Full             bool       `json:"full"`
-	CanUndo          bool       `json:"canUndo"`
-	MaxWager         int        `json:"maxWager,omitempty"`
+	AuthoringURL     string       `json:"authoringURL,omitempty"`
+	Variants         []string     `json:"variants,omitempty"`
+	Tiebreak         int          `json:"tiebreak,omitempty"`
+	TiebreakEligible bool         `json:"tiebreakEligible,omitempty"`
+	LastTiebreak     bool         `json:"lastTiebreak,omitempty"`
+	Final            *finalView   `json:"final,omitempty"`
+	Draft            *gameContent `json:"draft,omitempty"`
+	Full             bool         `json:"full"`
+	CanUndo          bool         `json:"canUndo"`
+	MaxWager         int          `json:"maxWager,omitempty"`
 	state
 	Game         *game    `json:"game,omitempty"`
 	CanBuzz      bool     `json:"canBuzz"`
@@ -62,22 +64,24 @@ type client struct {
 	out     chan update
 }
 type lobby struct {
-	tiebreak    *tiebreak
-	final       *finalRound
-	boards      *boards
-	full        bool
-	specials    [squares]bool
-	last        *ruling
-	game        game
-	mu          sync.Mutex
-	clients     map[*client]bool
-	seats       []*player
-	addresses   []string
-	address     string
-	locked      bool
-	double      bool
-	invite      invitation
-	remoteToken string
+	authoring     authoringConfig
+	authoringBusy bool
+	tiebreak      *tiebreak
+	final         *finalRound
+	customContent *gameContent
+	full          bool
+	specials      [squares]bool
+	last          *ruling
+	game          game
+	mu            sync.Mutex
+	clients       map[*client]bool
+	seats         []*player
+	addresses     []string
+	address       string
+	locked        bool
+	double        bool
+	invite        invitation
+	remoteToken   string
 }
 
 func newLobby(port string) *lobby {
@@ -184,6 +188,10 @@ func (l *lobby) apply(c *client, m command) string {
 		}
 	case "start":
 		if controller && len(l.seats) > 0 && !l.locked {
+			content := *l.content()
+			if err := content.validate(l.full); err != "" {
+				return err + " Update the game in the laptop editor before starting."
+			}
 			l.startGame()
 			return ""
 		}
@@ -218,8 +226,9 @@ func (l *lobby) publish(sender *client, err string) {
 	}
 	for c := range l.clients {
 		msg := update{state: snapshot, Full: l.full}
-		if c.editing && l.controls(c) && !l.locked {
+		if c.editing && c.view == "host" && l.controls(c) && !l.locked && l.invite.code == "" {
 			msg.Draft = l.content()
+			msg.AuthoringURL = l.authoring.URL
 		}
 		if l.locked {
 			l.gameView(c, &msg)
@@ -281,7 +290,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 	}()
 	go writeUpdates(ws, c.out)
 	if view == "host" {
-		ws.SetReadLimit(256 << 10)
+		ws.SetReadLimit(512 << 10)
 	} else {
 		ws.SetReadLimit(2048)
 	}

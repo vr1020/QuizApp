@@ -56,7 +56,7 @@ export default function App() {
     </main>
   )
 
-  if (room.draft) return <Editor initial={room.draft} full={room.full} send={send}
+  if (room.draft) return <Editor initial={room.draft} full={room.full} send={send} authoringURL={room.authoringURL}
     connected={connected} status={status} />
 
   const pairing = laptop && (room.paired ?

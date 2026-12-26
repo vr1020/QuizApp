@@ -33,6 +33,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", room.socket)
 	mux.HandleFunc("GET /qr.png", room.qr)
+	mux.HandleFunc("POST /api/authoring/config", room.configureAuthoring)
+	mux.HandleFunc("POST /api/authoring/generate", room.generateClues)
 	mux.Handle("/", http.FileServerFS(site))
 	fmt.Println(url)
 	fmt.Println("Quiz Night is running. Press Ctrl+C to stop.")

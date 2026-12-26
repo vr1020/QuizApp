@@ -43,6 +43,7 @@ type finalView struct {
 	Category   string             `json:"category"`
 	Clue       string             `json:"clue,omitempty"`
 	Answer     string             `json:"answer,omitempty"`
+	Variants   []string           `json:"variants,omitempty"`
 	Remaining  int64              `json:"remaining"`
 	Statuses   []finalWagerStatus `json:"statuses"`
 	Personal   *finalPersonalView `json:"personal,omitempty"`
@@ -128,7 +129,9 @@ func (l *lobby) expireFinal(now time.Time) bool {
 
 func (l *lobby) finalView(c *client, now time.Time) *finalView {
 	round := l.final
-	view := &finalView{Category: sampleFinalCategory}
+	content := l.content().Final
+	host := l.controls(c)
+	view := &finalView{Category: content.Category}
 	for _, entry := range round.entries {
 		view.Statuses = append(view.Statuses, finalWagerStatus{entry.player.Name, entry.wagered})
 	}
@@ -136,13 +139,13 @@ func (l *lobby) finalView(c *client, now time.Time) *finalView {
 		view.Personal = &finalPersonalView{entry.balance, entry.wager, entry.wagered, entry.response}
 	}
 	if l.game.Phase != finalWager {
-		view.Clue = sampleFinalClue.Text
+		view.Clue = content.Clue.Text
 	}
 	if l.game.Phase == finalWrite {
 		view.Remaining = max(0, round.deadline.Sub(now).Milliseconds())
 	}
-	if l.game.Phase == finalReady && l.controls(c) {
-		view.Answer = sampleFinalClue.Answer
+	if l.game.Phase == finalReady && host {
+		view.Answer = content.Clue.Answer
 	}
 	if l.game.Phase == finalReveal {
 		entry := &round.entries[round.revealIndex]
@@ -153,10 +156,13 @@ func (l *lobby) finalView(c *client, now time.Time) *finalView {
 			view.Reveal.Correct = entry.correct
 			view.Reveal.Score = entry.player.Score
 		}
-		if entry.judged || l.controls(c) {
-			view.Answer = sampleFinalClue.Answer
+		if entry.judged || host {
+			view.Answer = content.Clue.Answer
 		}
 		view.LastReveal = round.revealIndex == len(round.entries)-1
+	}
+	if host && view.Answer != "" {
+		view.Variants = content.Clue.Variants
 	}
 	return view
 }

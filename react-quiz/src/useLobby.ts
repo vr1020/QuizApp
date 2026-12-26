@@ -5,8 +5,16 @@ export const view = location.search === '?display' ? 'display'
   : location.hostname === '127.0.0.1' && location.search !== '?player' ? 'host' : 'player'
 
 type Player = { name: string; online: boolean; tested: boolean; score: number }
-export type Category = { name: string; clues: { text: string; answer: string }[] }
+export type Clue = { text: string; answer: string; variants?: string[] }
+export type Category = { name: string; clues: Clue[] }
+export type GameContent = {
+  boards: Category[][]
+  final: { category: string; clue: Clue }
+  tiebreakers: Clue[]
+}
 export type Lobby = {
+  authoringURL?: string
+  variants?: string[]
   tiebreak?: number
   tiebreakEligible?: boolean
   lastTiebreak?: boolean
@@ -14,13 +22,14 @@ export type Lobby = {
     category: string
     clue?: string
     answer?: string
+    variants?: string[]
     remaining: number
     statuses: { name: string; submitted: boolean }[]
     personal?: { maxWager: number; wager: number; wagered: boolean; response: string }
     reveal?: { name: string; response: string; wager?: number; correct: boolean; score: number }
     lastReveal: boolean
   }
-  draft?: Category[][]
+  draft?: GameContent
   full: boolean
   canUndo: boolean
   maxWager?: number

@@ -103,5 +103,7 @@ export default function FinalScreen({ room, host, connected, send }: Props) {
     </div>}
 
     {final.answer && <div className="answer">Expected answer · {final.answer}</div>}
+    {host && Boolean(final.variants?.length) &&
+      <div className="answer-variants">Also accept {final.variants?.join(' · ')}</div>}
   </main>
 }

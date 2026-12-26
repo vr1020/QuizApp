@@ -2,7 +2,7 @@ package main
 
 import "slices"
 
-var sampleTiebreakers = [...]clue{
+var sampleTiebreakers = [tiebreakerCount]clue{
 	{Text: "This is the only planet in our solar system named for a Roman goddess.", Answer: "Venus"},
 	{Text: "This South American country has both Caribbean and Pacific coastlines and a capital named Bogotá.", Answer: "Colombia"},
 	{Text: "This is the only U.S. state whose name has one syllable.", Answer: "Maine"},
@@ -52,7 +52,7 @@ func (l *lobby) nextTiebreak() {
 		return
 	}
 	l.tiebreak.index++
-	if l.tiebreak.index == len(sampleTiebreakers) {
+	if l.tiebreak.index == tiebreakerCount {
 		l.showStandings("")
 		return
 	}

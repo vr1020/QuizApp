@@ -141,6 +141,8 @@ export default function Board({ room, connected, host, send }: Props) {
         <div className="clue">{phase === 'wager' ? 'Daily Double' : game.text}</div>
         <h2 role="status">{message} {timer}</h2>
         {room.answer && <div className="answer">{phase === 'reveal' ? 'Answer' : 'Host answer'} · {room.answer}</div>}
+        {host && Boolean(room.variants?.length) &&
+          <div className="answer-variants">Also accept {room.variants?.join(' · ')}</div>}
         {host && <fieldset className="actions" disabled={!connected}>
           {phase === 'reading' && <button className="gold" onClick={() => act(game.daily ? 'dailyReady' : 'open')}>
             {game.daily ? 'Start answer timer' : result ? 'Reopen buzzing' : 'Ready to buzz'}</button>}
