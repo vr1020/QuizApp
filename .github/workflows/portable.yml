@@ -22,6 +22,7 @@ jobs:
       - run: npm --prefix react-quiz ci
       - run: npm --prefix react-quiz run build
       - run: go test ./...
+      - run: go -C generator test ./...
       - run: go build -trimpath -o bin/QuizNight.exe .
         env:
           CGO_ENABLED: '0'

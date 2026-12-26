@@ -17,6 +17,10 @@ Download the **QuizNight-windows-x64** artifact from a successful **Portable Win
 
 The host phone reconnects in the same browser. If you lose the phone or want to switch devices, stop mirroring and choose **Take over** on the laptop. This revokes the old remote and lets you pair a replacement without restarting.
 
+Click **Enable sound** on the browser screen you want to hear through the laptop or TV. The first click plays a test sound. Use **Mute sound** on that screen to turn effects off. The phones stay silent.
+
+If Quiz Night closes mid-game, relaunch it on the same laptop to resume the active session. Players and the host phone can reconnect on the same Wi-Fi if the laptop address has stayed the same. An expired Final Jeopardy timer locks the last saved responses. **Start new game** on the laptop clears the active session and returns to the lobby.
+
 If phones cannot connect, check that the selected address belongs to the laptop's Wi-Fi adapter. Choose it before pairing or letting players join. Guest networks may block communication between devices. Try a shared hotspot instead.
 
 ## Generate categories and clues
@@ -24,6 +28,8 @@ If phones cannot connect, check that the selected address belongs to the laptop'
 Open **Edit boards** on the laptop before pairing a host phone. Under **AI generator**, enter your Quiz Night access token. The generator URL is prefilled and can be changed if you deploy your own [generator service](generator/README.md). The OpenAI key stays on the service. Quiz Night keeps the access token for the current session.
 
 To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. Set the difficulty and any optional instructions before generating. These settings apply to all newly generated categories and clues, including Final Jeopardy and the tiebreakers. **Generate the rest** fills empty category slots. After reviewing the category names, choose **Generate missing clues** to fill empty clues, or **Regenerate all clues** to replace existing clues while keeping the category names. Review the generated content before choosing **Apply changes**.
+
+With an updated generator service, turn on **Check clue facts online** to include a reference search with each clue request. This adds OpenAI web search charges. Review the links for the latest generated clues in the editor.
 
 ## Save and load a game
 

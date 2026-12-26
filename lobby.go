@@ -135,6 +135,10 @@ func (l *lobby) qr(w http.ResponseWriter, r *http.Request) {
 func (l *lobby) apply(c *client, m command) string {
 	controller := l.controls(c)
 	switch m.Action {
+	case "newGame":
+		if c.view == "host" && l.locked {
+			return l.newGame()
+		}
 	case "invite", "cancel", "revoke", "pair", "restore":
 		return l.pairing(c, m)
 	case "edit", "discard", "save":
@@ -251,6 +255,8 @@ func (l *lobby) publish(sender *client, err string) {
 			msg.Error = err
 		}
 		if c.view == "host" {
+			msg.Recovered = l.recovered
+			msg.RecoveryWarning = l.recoveryWarning
 			msg.Addresses = l.addresses
 			msg.PairQR = l.invite.qr
 			msg.Paired = l.remoteToken != ""
@@ -320,7 +326,13 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 			l.mu.Unlock()
 			return
 		}
+		previousTurn, previousRemote := l.game.Turn, l.remoteToken
 		err := l.apply(c, m)
+		inPlace := m.Turn == previousTurn &&
+			(m.Action == "choose" || m.Action == "finalWager" || m.Action == "finalResponse")
+		if err == "" && l.locked && (l.game.Turn != previousTurn || l.remoteToken != previousRemote || inPlace) {
+			l.updateRecovery()
+		}
 		l.publish(c, err)
 		l.mu.Unlock()
 	}

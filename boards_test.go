@@ -21,6 +21,8 @@ func setupTable(t *testing.T) *table {
 
 func (s *table) do(c *client, action, value string) {
 	s.t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.apply(c, command{Action: action, Value: value, Turn: s.game.Turn}); err != "" {
 		s.t.Fatal(action, err)
 	}
@@ -28,6 +30,8 @@ func (s *table) do(c *client, action, value string) {
 
 func (s *table) reject(c *client, action, value string) {
 	s.t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.apply(c, command{Action: action, Value: value, Turn: s.game.Turn}) == "" {
 		s.t.Fatal("unexpected acceptance", action, value)
 	}

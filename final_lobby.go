@@ -86,13 +86,7 @@ func (l *lobby) playFinal(c *client, m command) string {
 	case "finalStart":
 		if l.game.Phase == finalWager && round.startResponses(now) {
 			l.game.transition(finalWrite)
-			time.AfterFunc(time.Until(round.deadline), func() {
-				l.mu.Lock()
-				defer l.mu.Unlock()
-				if l.final == round && l.expireFinal(time.Now()) {
-					l.publish(nil, "")
-				}
-			})
+			l.scheduleFinalTimeout(round)
 			return ""
 		}
 	case "finalReveal":
@@ -122,6 +116,18 @@ func (l *lobby) playFinal(c *client, m command) string {
 		}
 	}
 	return "That action is unavailable."
+}
+
+func (l *lobby) scheduleFinalTimeout(round *finalRound) {
+	time.AfterFunc(time.Until(round.deadline), func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.final == round && l.expireFinal(time.Now()) {
+			l.playSound("timeout")
+			l.updateRecovery()
+			l.publish(nil, "")
+		}
+	})
 }
 
 func (l *lobby) expireFinal(now time.Time) bool {

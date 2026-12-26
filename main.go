@@ -18,18 +18,48 @@ var assets embed.FS
 
 func main() {
 	noBrowser := flag.Bool("no-browser", false, "print the address without opening a browser")
+	noRecovery := flag.Bool("no-recovery", false, "start without reading or writing an active game checkpoint")
 	flag.Parse()
 	site, err := fs.Sub(assets, "react-quiz/dist")
 	if err != nil {
 		log.Fatal(err)
 	}
-	listener, err := net.Listen("tcp4", "0.0.0.0:0")
+	var path, recoveryWarning string
+	var saved *recoveryState
+	listenPort := "0"
+	if !*noRecovery {
+		path, err = recoveryFile()
+		if err == nil {
+			saved, err = readRecovery(path)
+		}
+		if err != nil {
+			log.Printf("Game recovery: %v", err)
+			recoveryWarning = "Could not load the game checkpoint. Quiz Night started a new lobby."
+		}
+		if saved != nil {
+			listenPort = saved.Port
+		}
+	}
+	listener, err := net.Listen("tcp4", net.JoinHostPort("0.0.0.0", listenPort))
 	if err != nil {
+		if saved != nil {
+			log.Fatalf("Cannot reopen the saved game on port %s. Close any other app using that port and try again. %v", listenPort, err)
+		}
 		log.Fatal(err)
 	}
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 	url := "http://127.0.0.1:" + port + "/"
 	room := newLobby(port)
+	room.recoveryPath = path
+	room.recoveryWarning = recoveryWarning
+	if saved != nil {
+		if err := room.restore(*saved); err != nil {
+			log.Printf("Game recovery: %v", err)
+			room.recoveryWarning = "Could not load the game checkpoint. Quiz Night started a new lobby."
+		} else {
+			room.resumeTimers()
+		}
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", room.socket)
 	mux.HandleFunc("GET /qr.png", room.qr)

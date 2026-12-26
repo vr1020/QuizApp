@@ -101,6 +101,7 @@ export default function App() {
     }}>Pair host phone</button>)
 
   if (room.locked) return <>
+    {room.recovered && <p role="status">Recovered active game</p>}
     {room.final ?
       <FinalScreen room={room} host={host} connected={connected} send={send} /> :
       <Board room={room} host={host} connected={connected} send={send} />}
@@ -108,6 +109,13 @@ export default function App() {
     {room.recoveryWarning && <div role="status">{room.recoveryWarning}</div>}
     {displayTools}
     {pairing}
+    {laptop && <button disabled={!connected} onClick={() => {
+      if (confirm('Start a new game? This clears the current board, scores, and phone pairing.')) {
+        setFileStatus('')
+        setFileError('')
+        send('newGame')
+      }
+    }}>Start new game</button>}
   </>
 
   return (

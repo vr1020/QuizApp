@@ -11,7 +11,7 @@ const dir = await mkdtemp(join(tmpdir(), 'Quiz Night '))
 const binary = join(dir, basename(source))
 try {
   await copyFile(source, binary)
-  const app = spawn(binary, ['-no-browser'], { cwd: dir, stdio: ['ignore', 'pipe', 'inherit'] })
+  const app = spawn(binary, ['-no-browser', '-no-recovery'], { cwd: dir, stdio: ['ignore', 'pipe', 'inherit'] })
   const closed = once(app, 'close')
   const timeout = setTimeout(() => app.kill(), 15000)
   try {
