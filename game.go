@@ -43,23 +43,23 @@ func (g *game) transition(phase string) {
 	g.Turn = rand.Text()
 }
 
-func (l *lobby) content() *boards {
-	if l.boards == nil {
-		return &sampleBoards
+func (l *lobby) content() *gameContent {
+	if l.customContent == nil {
+		return &sampleContent
 	}
-	return l.boards
+	return l.customContent
 }
 
 func (l *lobby) board() *board {
 	if l.double {
-		return &l.content()[1]
+		return &l.content().Boards[1]
 	}
-	return &l.content()[0]
+	return &l.content().Boards[0]
 }
 
 func (l *lobby) currentClue() clue {
 	if l.tiebreak != nil {
-		return sampleTiebreakers[l.tiebreak.index]
+		return l.content().Tiebreakers[l.tiebreak.index]
 	}
 	i := l.game.index
 	return l.board()[i/rows].Clues[i%rows]
@@ -350,7 +350,7 @@ func (l *lobby) gameView(c *client, msg *update) {
 	if l.tiebreak != nil {
 		msg.Tiebreak = l.tiebreak.index + 1
 		msg.TiebreakEligible = slices.Contains(l.tiebreak.players, c.seat)
-		msg.LastTiebreak = msg.Tiebreak == len(sampleTiebreakers)
+		msg.LastTiebreak = msg.Tiebreak == tiebreakerCount
 	}
 	if g.Phase == "reveal" || (l.controls(c) && g.Text != "") {
 		clue := l.currentClue()

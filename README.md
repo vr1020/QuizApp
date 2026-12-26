@@ -23,7 +23,7 @@ If phones cannot connect, check that the selected address belongs to the laptop'
 
 Open **Edit boards** on the laptop before pairing a host phone. Under **AI generator**, enter your Quiz Night access token. The generator URL is prefilled and can be changed if you deploy your own [generator service](generator/README.md). The OpenAI key stays on the service. Quiz Night keeps the access token for the current session.
 
-To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. **Generate the rest** fills the empty category slots. Review the category names, then choose a difficulty or add instructions before selecting **Generate missing clues**. You can also replace an individual category suggestion or clue. Review the expected answers and acceptable variants before choosing **Apply changes**.
+To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. **Generate the rest** fills the empty category slots, including Final Jeopardy in a Full game. Review the category names, then choose a difficulty or add instructions before selecting **Generate missing clues**. This also fills the three spare tiebreaker clues. Use the **Final Jeopardy** and **Tiebreakers** tabs to review, edit or regenerate those clues and their answers before choosing **Apply changes**.
 
 ## Hosting a round
 

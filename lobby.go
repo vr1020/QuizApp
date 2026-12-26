@@ -28,16 +28,16 @@ type state struct {
 	Double  bool     `json:"double"`
 }
 type update struct {
-	AuthoringURL     string     `json:"authoringURL,omitempty"`
-	Variants         []string   `json:"variants,omitempty"`
-	Tiebreak         int        `json:"tiebreak,omitempty"`
-	TiebreakEligible bool       `json:"tiebreakEligible,omitempty"`
-	LastTiebreak     bool       `json:"lastTiebreak,omitempty"`
-	Final            *finalView `json:"final,omitempty"`
-	Draft            *boards    `json:"draft,omitempty"`
-	Full             bool       `json:"full"`
-	CanUndo          bool       `json:"canUndo"`
-	MaxWager         int        `json:"maxWager,omitempty"`
+	AuthoringURL     string       `json:"authoringURL,omitempty"`
+	Variants         []string     `json:"variants,omitempty"`
+	Tiebreak         int          `json:"tiebreak,omitempty"`
+	TiebreakEligible bool         `json:"tiebreakEligible,omitempty"`
+	LastTiebreak     bool         `json:"lastTiebreak,omitempty"`
+	Final            *finalView   `json:"final,omitempty"`
+	Draft            *gameContent `json:"draft,omitempty"`
+	Full             bool         `json:"full"`
+	CanUndo          bool         `json:"canUndo"`
+	MaxWager         int          `json:"maxWager,omitempty"`
 	state
 	Game         *game    `json:"game,omitempty"`
 	CanBuzz      bool     `json:"canBuzz"`
@@ -68,7 +68,7 @@ type lobby struct {
 	authoringBusy bool
 	tiebreak      *tiebreak
 	final         *finalRound
-	boards        *boards
+	customContent *gameContent
 	full          bool
 	specials      [squares]bool
 	last          *ruling
@@ -188,6 +188,10 @@ func (l *lobby) apply(c *client, m command) string {
 		}
 	case "start":
 		if controller && len(l.seats) > 0 && !l.locked {
+			content := *l.content()
+			if err := content.validate(l.full); err != "" {
+				return err + " Update the game in the laptop editor before starting."
+			}
 			l.startGame()
 			return ""
 		}

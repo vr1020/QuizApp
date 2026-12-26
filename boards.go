@@ -26,6 +26,25 @@ type category struct {
 type board [columns]category
 type boards [2]board
 
+type finalClue struct {
+	Category string `json:"category"`
+	Clue     clue   `json:"clue"`
+}
+
+const tiebreakerCount = 3
+
+type gameContent struct {
+	Boards      boards                `json:"boards"`
+	Final       finalClue             `json:"final"`
+	Tiebreakers [tiebreakerCount]clue `json:"tiebreakers"`
+}
+
+var sampleContent = gameContent{
+	Boards:      sampleBoards,
+	Final:       finalClue{Category: sampleFinalCategory, Clue: sampleFinalClue},
+	Tiebreakers: sampleTiebreakers,
+}
+
 func (l *lobby) edit(c *client, m command) string {
 	if c.view != "host" || !l.controls(c) || l.locked || l.invite.code != "" {
 		return "Edit on the laptop before pairing."
@@ -36,40 +55,67 @@ func (l *lobby) edit(c *client, m command) string {
 	case "discard":
 		c.editing = false
 	case "save":
-		var draft boards
+		var draft gameContent
 		if !c.editing || json.Unmarshal([]byte(m.Value), &draft) != nil {
 			return "Reopen the board editor and try again."
 		}
-		if err := draft.validate(); err != "" {
+		if !l.full {
+			draft.Boards[1] = l.content().Boards[1]
+			draft.Final = l.content().Final
+		}
+		if err := draft.validate(l.full); err != "" {
 			return err
 		}
-		l.boards = &draft
+		l.customContent = &draft
 		c.editing = false
 	}
 	return ""
 }
 
-func (b *boards) validate() string {
+func (content *gameContent) validate(full bool) string {
 	seen := map[string]bool{}
-	for r := range b {
-		for col := range b[r] {
-			cat := &b[r][col]
+	checkClue := func(q *clue, where string) string {
+		if err := validateClue(q); err != nil {
+			return where + " " + err.Error() + "."
+		}
+		key := normalizeClue(q.Text)
+		if seen[key] {
+			return where + " repeats a clue."
+		}
+		seen[key] = true
+		return ""
+	}
+	rounds := content.Boards[:1]
+	if full {
+		rounds = content.Boards[:]
+	}
+	for r := range rounds {
+		for col := range rounds[r] {
+			cat := &rounds[r][col]
 			cat.Name = strings.TrimSpace(cat.Name)
 			where := fmt.Sprintf("Round %d, category %d", r+1, col+1)
 			if !validText(cat.Name, 48) {
 				return where + " needs a title of 1–48 characters."
 			}
 			for i := range cat.Clues {
-				q := &cat.Clues[i]
-				if err := validateClue(q); err != nil {
-					return fmt.Sprintf("%s, row %d %s.", where, i+1, err)
+				if err := checkClue(&cat.Clues[i], fmt.Sprintf("%s, row %d", where, i+1)); err != "" {
+					return err
 				}
-				key := normalizeClue(q.Text)
-				if seen[key] {
-					return fmt.Sprintf("%s, row %d repeats a clue.", where, i+1)
-				}
-				seen[key] = true
 			}
+		}
+	}
+	if full {
+		content.Final.Category = strings.TrimSpace(content.Final.Category)
+		if !validText(content.Final.Category, 48) {
+			return "Final Jeopardy needs a category of 1–48 characters."
+		}
+		if err := checkClue(&content.Final.Clue, "Final Jeopardy"); err != "" {
+			return err
+		}
+	}
+	for i := range content.Tiebreakers {
+		if err := checkClue(&content.Tiebreakers[i], fmt.Sprintf("Tiebreaker %d", i+1)); err != "" {
+			return err
 		}
 	}
 	return ""
@@ -92,12 +138,14 @@ func validateClue(q *clue) error {
 	if len(q.Variants) > 3 {
 		return errors.New("can have up to three alternative answers")
 	}
+	variants := make([]string, len(q.Variants))
 	for i := range q.Variants {
-		q.Variants[i] = strings.TrimSpace(q.Variants[i])
-		if !validText(q.Variants[i], 160) {
+		variants[i] = strings.TrimSpace(q.Variants[i])
+		if !validText(variants[i], 160) {
 			return errors.New("needs alternative answers of 1–160 characters each")
 		}
 	}
+	q.Variants = variants
 	return nil
 }
 

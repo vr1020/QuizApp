@@ -131,20 +131,20 @@ func TestPrivateBoardEditing(t *testing.T) {
 	s := setupTable(t)
 	s.reject(s.a, "edit", "")
 	s.do(s.host, "edit", "")
-	encode := func(b boards) string {
+	encode := func(b gameContent) string {
 		data, err := json.Marshal(b)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(data)
 	}
-	draft := sampleBoards
-	draft[0][0].Clues[0].Answer = " "
+	draft := sampleContent
+	draft.Boards[0][0].Clues[0].Answer = " "
 	s.reject(s.host, "save", encode(draft))
-	draft[0][0].Clues[0] = draft[0][0].Clues[1]
+	draft.Boards[0][0].Clues[0] = draft.Boards[0][0].Clues[1]
 	s.reject(s.host, "save", encode(draft))
-	draft[0][0].Name = "Arithmetic"
-	draft[0][0].Clues[0] = clue{Text: "What is 1+2?", Answer: "3"}
+	draft.Boards[0][0].Name = "Arithmetic"
+	draft.Boards[0][0].Clues[0] = clue{Text: "What is 1+2?", Answer: "3"}
 	s.do(s.host, "save", encode(draft))
 	s.do(s.host, "start", "")
 	s.reject(s.host, "edit", "")
