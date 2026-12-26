@@ -14,8 +14,8 @@ export async function authoringPost<T>(path: 'config' | 'generate', body: object
   return response.json() as Promise<T>
 }
 
-type Settings = { difficulty: string; instructions: string }
-type Generation = { kind: 'categories' | 'clues'; count: number; category?: string }
+type Settings = { difficulty: string; instructions: string; verifyOnline?: boolean }
+type Generation = { kind: 'categories' | 'clues'; count: number; category?: string; values?: number[] }
 export type GenerationTarget = 'first' | 'double' | 'final' | 'tiebreakers'
 
 const targets: Record<GenerationTarget, string> = {
@@ -32,11 +32,14 @@ export async function generate(
 ) {
   const unique = [...new Set(exclude.filter(text => text.trim()))]
   const preferences = settings.instructions.trim()
+  const { values: clueValues, ...task } = request
   const body = {
-    ...request,
+    ...task,
+    ...(request.kind === 'clues' && settings.verifyOnline ? { verifyOnline: true } : {}),
     difficulty: settings.difficulty,
     instructions: [
       'Generation target: ' + targets[target],
+      clueValues?.length && 'Match these clue values in order: ' + clueValues.map(value => '$' + value).join(', ') + '.',
       preferences && 'Follow these game-wide host instructions in this request too:\n' + preferences,
     ].filter(Boolean).join('\n\n'),
     exclude: unique.slice(-70),
@@ -45,7 +48,7 @@ export async function generate(
   while (body.exclude.length && encoder.encode(JSON.stringify(body)).length > 44 * 1024) {
     body.exclude.shift()
   }
-  const result = await authoringPost<{ categories?: string[]; clues?: Clue[] }>('generate', body, signal)
+  const result = await authoringPost<{ categories?: string[]; clues?: Clue[]; sources?: string[] }>('generate', body, signal)
   const values = request.kind === 'categories' ? result.categories : result.clues?.map(clue => clue.text)
   const used = new Set(unique.map(normalized))
   if (!values || values.length !== request.count || values.some(value => used.has(normalized(value)))) {

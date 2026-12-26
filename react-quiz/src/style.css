@@ -164,3 +164,6 @@ summary { cursor: pointer; margin-bottom: 12px; }
 .editor-row { align-items: start; }
 .editor-answers { display: grid; gap: 8px; }
 .answer-variants { color: #ffda80; margin-top: 8px; }
+
+.editor .verify-clues { display: flex; align-items: center; gap: 8px; }
+.editor .verify-clues input { width: auto; }

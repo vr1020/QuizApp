@@ -17,6 +17,7 @@ type authoringConfig struct {
 }
 
 type authoringRequest struct {
+	VerifyOnline bool     `json:"verifyOnline,omitempty"`
 	Kind         string   `json:"kind"`
 	Count        int      `json:"count"`
 	Category     string   `json:"category,omitempty"`
@@ -26,6 +27,7 @@ type authoringRequest struct {
 }
 
 type authoringResult struct {
+	Sources    []string `json:"sources,omitempty"`
 	Categories []string `json:"categories,omitempty"`
 	Clues      []clue   `json:"clues,omitempty"`
 }
@@ -143,6 +145,9 @@ func (l *lobby) proxyGeneration(w http.ResponseWriter, r *http.Request, client *
 	case http.StatusTooManyRequests:
 		http.Error(w, "The generator is busy. Try again in a minute.", http.StatusTooManyRequests)
 		return
+	case http.StatusUnprocessableEntity:
+		http.Error(w, "The generator returned a clue that gives away its answer. Try the category again.", http.StatusUnprocessableEntity)
+		return
 	default:
 		http.Error(w, "Generation failed. Check the service URL or the generator logs and try again.", http.StatusBadGateway)
 		return
@@ -172,7 +177,7 @@ func (r authoringRequest) valid() bool {
 	}
 	switch r.Kind {
 	case "categories":
-		return r.Count >= 1 && r.Count <= 13
+		return !r.VerifyOnline && r.Count >= 1 && r.Count <= 13
 	case "clues":
 		return validText(r.Category, 48) && (r.Count == 1 || r.Count == 3 || r.Count == 5)
 	default:
@@ -181,6 +186,15 @@ func (r authoringRequest) valid() bool {
 }
 
 func (r *authoringResult) valid(input authoringRequest) bool {
+	if len(r.Sources) > 8 || (input.VerifyOnline && len(r.Sources) == 0) {
+		return false
+	}
+	for _, source := range r.Sources {
+		u, err := url.Parse(source)
+		if err != nil || len(source) > 2048 || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+			return false
+		}
+	}
 	seen := make(map[string]bool)
 	for _, excluded := range input.Exclude {
 		seen[normalizeClue(excluded)] = true

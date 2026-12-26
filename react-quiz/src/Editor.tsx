@@ -70,6 +70,8 @@ export default function Editor({ initial, full, connected, status, authoringURL,
   const [token, setToken] = useState('')
   const [difficulty, setDifficulty] = useState('normal')
   const [instructions, setInstructions] = useState('')
+  const [verifyOnline, setVerifyOnline] = useState(false)
+  const [sources, setSources] = useState<string[]>([])
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [fileStatus, setFileStatus] = useState('')
@@ -116,7 +118,7 @@ export default function Editor({ initial, full, connected, status, authoringURL,
     }
   }
 
-  const settings = { difficulty, instructions }
+  const settings = { difficulty, instructions, verifyOnline }
 
   function suggest(replaceSelected = false) {
     if (replaceSelected && visibleClues(draft).some(hasContent) &&
@@ -174,9 +176,15 @@ export default function Editor({ initial, full, connected, status, authoringURL,
         setProgress('Generating ' + targetLabels[target] + ' clues for ' + name + '…')
         const count = selected.length % 2 === 0 ? selected.length + 1 : selected.length
         const result = await generate(
-          { kind: 'clues', count, category: name }, settings, target,
+          {
+            kind: 'clues', count, category: name,
+            values: target === 'first' || target === 'double'
+              ? selected.map(clue => (items.indexOf(clue) + 1) * (target === 'double' ? 400 : 200))
+              : undefined,
+          }, settings, target,
           activeClues(copy, full).map(clue => clue.text), signal,
         )
+        setSources(result.sources ?? [])
         selected.forEach((clue, i) => {
           const generated = result.clues![i]
           Object.assign(clue, generated, { variants: generated.variants ?? [] })
@@ -291,7 +299,21 @@ export default function Editor({ initial, full, connected, status, authoringURL,
       <label>Optional instructions for all rounds
         <textarea rows={2} maxLength={500} value={instructions} onChange={e => setInstructions(e.target.value)} />
       </label>
+      <label className="verify-clues">
+        <input type="checkbox" checked={verifyOnline} onChange={e => setVerifyOnline(e.target.checked)} />
+        Check clue facts online (extra API charges)
+      </label>
     </fieldset>
+    {connected && !authoringURL && <p>Connect the AI generator to generate categories or clues.</p>}
+    {ready && blankCount > 0 && <p>Fill all category names before generating clues.</p>}
+    {sources.length > 0 && <details className="panel">
+      <summary>Sources checked for the latest clues</summary>
+      <ul>
+        {sources.map(source => <li key={source}>
+          <a href={source} target="_blank" rel="noopener noreferrer">{new URL(source).hostname}</a>
+        </li>)}
+      </ul>
+    </details>}
     <fieldset className="actions" disabled={busy}>
       <button onClick={resetDraft}>Start with blank boards</button>
       <button disabled={!ready || blankCount === 0} onClick={() => suggest()}>Generate the rest</button>
