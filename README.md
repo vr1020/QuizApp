@@ -25,6 +25,12 @@ Open **Edit boards** on the laptop before pairing a host phone. Under **AI gener
 
 To start from scratch, choose **Start with blank boards**, then name any categories you want to provide yourself. **Generate the rest** fills the empty category slots, including Final Jeopardy in a Full game. Review the category names, then choose a difficulty or add instructions before selecting **Generate missing clues**. This also fills the three spare tiebreaker clues. Use the **Final Jeopardy** and **Tiebreakers** tabs to review, edit or regenerate those clues and their answers before choosing **Apply changes**.
 
+## Save and load a game
+
+In **Edit boards**, review the clues and choose **Save game file**. Your browser downloads a `.quiznight.json` file. Save or copy it beside `QuizNight.exe` on a USB drive if you want to take it to another laptop. You can still apply and play the board in the current session.
+
+On the laptop lobby, choose **Load game file** before pairing the host phone or starting the game. Quiz Night loads the categories and answers and selects the saved Quick or Full format. You can edit the loaded board or start playing without an internet connection or a generator token. Game files include the answer key and are intended for the host.
+
 ## Hosting a round
 
 Select the square called by the player in control. Read the clue, tap **Ready to buzz** and judge the first player's spoken answer. After a miss, reopen buzzing for the remaining players or reveal the answer. On a Daily Double, the selecting player locks a wager on their phone before the clue appears. Only that player answers.

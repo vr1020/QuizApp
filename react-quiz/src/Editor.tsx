@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { authoringPost, defaultGeneratorURL, generate } from './authoring'
+import { downloadGameFile } from './gameFiles'
 import type { Clue, GameContent } from './useLobby'
 
 type Props = {
@@ -61,6 +62,7 @@ export default function Editor({ initial, full, connected, status, authoringURL,
   const [instructions, setInstructions] = useState('')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
+  const [fileStatus, setFileStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
@@ -186,13 +188,25 @@ export default function Editor({ initial, full, connected, status, authoringURL,
     })
   }
 
-  function save() {
-    setError('')
+  function cleanDraft() {
     const clean = structuredClone(draft)
     for (const clue of activeClues(clean, full)) {
       clue.variants = clue.variants?.map(value => value.trim()).filter(Boolean)
     }
-    send('save', JSON.stringify(clean))
+    return clean
+  }
+
+  function save() {
+    setError('')
+    send('save', JSON.stringify(cleanDraft()))
+  }
+
+  function download() {
+    setFileStatus('')
+    void run(async signal => {
+      await downloadGameFile(cleanDraft(), full, signal)
+      setFileStatus('Download started. You can still apply this board to play now.')
+    })
   }
 
   function resetDraft() {
@@ -220,9 +234,11 @@ export default function Editor({ initial, full, connected, status, authoringURL,
     <h1>Edit boards</h1>
     <nav>
       <button onClick={() => send('discard')} disabled={!connected || busy}>Discard changes</button>
+      <button onClick={download} disabled={!connected || busy}>Save game file</button>
       <button className="gold" onClick={save} disabled={!connected || busy}>Apply changes</button>
     </nav>
     <div role="alert">{error || status}</div>
+    {fileStatus && <div role="status">{fileStatus}</div>}
     {progress && <div className="actions" role="status">
       {progress} <button onClick={() => controller.current?.abort()}>Cancel</button>
     </div>}
